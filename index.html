@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.0</title>
+  <style>
+    :root {
+      --bg: #f5f3ef;
+      --surface: #fbfaf7;
+      --surface-alt: #efece4;
+      --ink: #1e2420;
+      --ink-muted: #5a635c;
+      --line: #dcd6c9;
+      --green: #2f5d45;
+      --green-soft: #e4eee8;
+      --green-dark: #224533;
+      --cinnabar: #b4432c;
+      --cinnabar-soft: #f8e7e3;
+      --gold: #9a6b24;
+      --gold-soft: #f6eedc;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(30, 36, 32, 0.05);
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      --font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 18px 56px;
+    }
+
+    header.hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 22px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.55rem, 3vw, 2.15rem);
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .hero-sub {
+      margin: 6px 0 0;
+      font-size: 0.94rem;
+      color: var(--ink-muted);
+      max-width: 680px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-muted);
+    }
+
+    .badge-green {
+      background: var(--green-soft);
+      border-color: rgba(47, 93, 69, 0.28);
+      color: var(--green);
+    }
+
+    .badge-cinnabar {
+      background: var(--cinnabar-soft);
+      border-color: rgba(180, 67, 44, 0.28);
+      color: var(--cinnabar);
+    }
+
+    .badge-gold {
+      background: var(--gold-soft);
+      border-color: rgba(154, 107, 36, 0.28);
+      color: var(--gold);
+    }
+
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      font-family: inherit;
+    }
+
+    button:hover { background: var(--surface-alt); border-color: #c8c0b0; }
+    button:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--green-dark); border-color: var(--green-dark); }
+
+    .btn-accent {
+      background: var(--cinnabar);
+      border-color: var(--cinnabar);
+      color: #fff;
+    }
+    .btn-accent:hover { background: #963622; border-color: #963622; }
+
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink-muted);
+    }
+    .tab-btn.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.2rem;
+      color: var(--ink);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 13px 14px;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.38rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--ink);
+    }
+
+    .stat-sub {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    .realm-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--green-soft), #f5f1e6);
+      border: 1px solid rgba(47, 93, 69, 0.25);
+      margin-bottom: 16px;
+    }
+
+    .realm-name {
+      font-family: var(--font-serif);
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--green-dark);
+      margin: 0;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e5e0d4;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--green), #4b8a68);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .ladder {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .ladder-step {
+      text-align: center;
+      padding: 8px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    .ladder-step.reached {
+      background: var(--green-soft);
+      border-color: rgba(47, 93, 69, 0.35);
+      color: var(--green-dark);
+    }
+
+    .ladder-step.current {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .svg-box {
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fdfcf9;
+      padding: 10px;
+    }
+
+    .svg-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 104px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .entry-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+    }
+
+    .entry-title {
+      font-weight: 600;
+      font-size: 0.93rem;
+      margin: 0 0 4px;
+      word-break: break-word;
+    }
+
+    .entry-meta {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .delta-pos { color: var(--green); font-family: var(--font-mono); font-weight: 700; }
+    .delta-crit { color: var(--gold); font-family: var(--font-mono); font-weight: 700; }
+    .delta-neg { color: var(--cinnabar); font-family: var(--font-mono); font-weight: 700; }
+
+    .bounty-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .bounty-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+    }
+
+    .bounty-card.done {
+      opacity: 0.72;
+      background: #efede6;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .muted { color: var(--ink-muted); font-size: 0.84rem; }
+    .hidden { display: none !important; }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 860px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .bounty-grid { grid-template-columns: minmax(0, 1fr); }
+      .ladder { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 520px) {
+      .wrap { padding: 16px 12px 44px; }
+      .panel { padding: 14px; }
+      .form-row { grid-template-columns: minmax(0, 1fr); }
+      .entry-card { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <span class="badge badge-green">v0.1.0 公开版</span>
+          <span class="badge">离线零依赖 · 本地持久化</span>
+        </div>
+        <h1 class="hero-title">赛博修仙 · AI Agent 成长看板</h1>
+        <p class="hero-sub">用「境界 / 灵力 / 奇遇 / 心魔扣分」给“人与 AI Agent 协作能力是否真实变强”建立可量化量尺，并用奇遇悬赏池维持永远有值得去做的正反馈循环。</p>
+      </div>
+      <div class="hero-actions">
+        <button id="btn-load-sample" type="button">载入示例账本</button>
+        <button id="btn-copy-md" type="button" class="btn-primary">复制 Markdown 战报</button>
+        <button id="btn-download-md" type="button">下载 .md</button>
+        <button id="btn-reset" type="button">清空重置</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="功能模块切换">
+      <button class="tab-btn active" data-tab="panel-a" type="button">模块 A · 道行与灵力曲线</button>
+      <button class="tab-btn" data-tab="panel-b" type="button">模块 B · 记功台与日志导入</button>
+      <button class="tab-btn" data-tab="panel-c" type="button">模块 C · 奇遇悬赏池</button>
+    </nav>
+
+    <section id="panel-a" class="panel" data-section>
+      <div class="panel-head">
+        <h2 class="panel-title">模块 A · 道行面板与灵力趋势</h2>
+        <span id="bottleneck-badge" class="badge badge-green">道心稳固</span>
+      </div>
+
+      <div class="realm-banner">
+        <div style="flex:1;min-width:220px;">
+          <div class="muted" id="realm-stage-text">第 1 重境界</div>
+          <h3 class="realm-name" id="realm-name-text">炼气</h3>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="realm-progress-bar">
+            <div class="progress-fill" id="realm-progress-fill" style="width:0%"></div>
+          </div>
+          <div class="muted" id="realm-next-hint">距离下一重境界还需灵力与实战条件</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="muted">当前累计灵力</div>
+          <div class="stat-value" id="hero-qi-value" style="font-size:2rem;color:var(--green-dark);">0</div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">正功 / 心魔比</div>
+          <div class="stat-value" id="stat-ratio">∞</div>
+          <div class="stat-sub" id="stat-ratio-sub">正功 0 · 心魔 0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">奇遇暴击次数</div>
+          <div class="stat-value" id="stat-crit" style="color:var(--gold);">0</div>
+          <div class="stat-sub">跨工具链 SOTA 突破</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">累计心魔扣分</div>
+          <div class="stat-value" id="stat-demon-loss" style="color:var(--cinnabar);">0</div>
+          <div class="stat-sub">灵力下限保护 ≥ 0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">悬赏已结功</div>
+          <div class="stat-value" id="stat-bounty-done">0 / 0</div>
+          <div class="stat-sub">永远有值得去做的事</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <div class="panel-head" style="margin-bottom:8px;">
+          <strong style="font-size:0.92rem;">近 10 次灵力曲线与境界里程碑（纯 SVG）</strong>
+          <span class="muted">虚线代表当前及下一重境界灵力门槛</span>
+        </div>
+        <div class="svg-box" id="qi-svg-container"></div>
+      </div>
+
+      <div>
+        <strong style="font-size:0.92rem;">九重修仙境界阶梯</strong>
+        <div class="ladder" id="realm-ladder"></div>
+      </div>
+    </section>
+
+    <section id="panel-b" class="panel" data-section>
+      <div class="panel-head">
+        <h2 class="panel-title">模块 B · 记功台与通用会话日志导入</h2>
+        <span class="muted">支持手动入账，或粘贴 JSONL / Markdown 自动估算灵力</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:18px;">
+        <form id="manual-entry-form" style="background:var(--bg);padding:14px;border-radius:10px;border:1px solid var(--line);">
+          <strong style="display:block;margin-bottom:10px;">手动记一条功绩 / 心魔</strong>
+          <div class="form-row">
+            <div class="field">
+              <label for="entry-type">事件类型</label>
+              <select id="entry-type">
+                <option value="positive">正功加灵力</option>
+                <option value="crit">奇遇暴击 (1.5x)</option>
+                <option value="demon">心魔扣分</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="entry-preset">快速规则预设</label>
+              <select id="entry-preset"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="entry-title">事件标题（必填）</label>
+              <input id="entry-title" type="text" placeholder="例如：写出自动验收脚本并跑绿 E2E" required />
+            </div>
+            <div class="field">
+              <label for="entry-delta">灵力变动值</label>
+              <input id="entry-delta" type="number" step="5" value="35" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="entry-note">可核验证据 / 备注</label>
+            <input id="entry-note" type="text" placeholder="例如：commit hash / 测试通过率 / 复盘教训" />
+          </div>
+          <button type="submit" class="btn-primary">记入修炼账本</button>
+        </form>
+
+        <div style="background:var(--bg);padding:14px;border-radius:10px;border:1px solid var(--line);">
+          <strong style="display:block;margin-bottom:10px;">通用会话日志导入器（JSONL / Markdown）</strong>
+          <div class="field">
+            <label for="log-input">粘贴通用 JSONL 行或 Markdown 任务摘要</label>
+            <textarea id="log-input" placeholder='{"summary":"打通 CLI 与自动化测试链路，端到端验证通过"}&#10;- [x] 抽象出可复用 Skill 规范文档&#10;- [ ] 又囤了一堆教程链接没写一行代码'></textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <button id="btn-parse-log" type="button">解析预览</button>
+            <button id="btn-import-log" type="button" class="btn-primary">估算并导入账本</button>
+            <button id="btn-fill-sample-log" type="button" class="btn-sm">填入示例日志</button>
+          </div>
+          <div id="log-preview" class="muted">等待解析日志…</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel-head" style="margin-bottom:10px;">
+          <strong style="font-size:0.95rem;">修炼账本流水</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-sm filter-entry-btn active" data-filter="all" type="button">全部</button>
+            <button class="btn-sm filter-entry-btn" data-filter="positive" type="button">正功</button>
+            <button class="btn-sm filter-entry-btn" data-filter="crit" type="button">奇遇</button>
+            <button class="btn-sm filter-entry-btn" data-filter="demon" type="button">心魔</button>
+          </div>
+        </div>
+        <div class="list" id="ledger-list"></div>
+      </div>
+    </section>
+
+    <section id="panel-c" class="panel" data-section>
+      <div class="panel-head">
+        <h2 class="panel-title">模块 C · 奇遇悬赏池（下一件最值钱的事）</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <select id="bounty-category-filter" aria-label="按分类筛选悬赏" style="width:auto;">
+            <option value="all">全部分类</option>
+            <option value="工程闭环">工程闭环</option>
+            <option value="工具链突破">工具链突破</option>
+            <option value="方法论沉淀">方法论沉淀</option>
+            <option value="真实交付">真实交付</option>
+          </select>
+          <select id="bounty-status-filter" aria-label="按状态筛选悬赏" style="width:auto;">
+            <option value="open">待完成</option>
+            <option value="all">全部状态</option>
+            <option value="done">已结功</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bounty-grid" id="bounty-list" style="margin-bottom:18px;"></div>
+
+      <form id="custom-bounty-form" style="background:var(--bg);padding:14px;border-radius:10px;border:1px solid var(--line);">
+        <strong style="display:block;margin-bottom:10px;">新增自定义修炼悬赏</strong>
+        <div class="form-row">
+          <div class="field">
+            <label for="bounty-title">悬赏任务名</label>
+            <input id="bounty-title" type="text" placeholder="例如：把重复手工操作收束成一条 CLI 命令" required />
+          </div>
+          <div class="field">
+            <label for="bounty-category">悬赏分类</label>
+            <select id="bounty-category">
+              <option value="工程闭环">工程闭环</option>
+              <option value="工具链突破">工具链突破</option>
+              <option value="方法论沉淀">方法论沉淀</option>
+              <option value="真实交付">真实交付</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="bounty-reward">奖励灵力</label>
+            <input id="bounty-reward" type="number" min="5" max="300" step="5" value="50" />
+          </div>
+          <div class="field">
+            <label for="bounty-type">结功类型</label>
+            <select id="bounty-type">
+              <option value="positive">正功</option>
+              <option value="crit">奇遇暴击</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bounty-criteria">验收标准（防刷分）</label>
+          <input id="bounty-criteria" type="text" placeholder="例如：脚本落盘 + 至少 1 个失败用例验证通过" />
+        </div>
+        <button type="submit" class="btn-primary">加入悬赏池</button>
+      </form>
+    </section>
+
+    <footer>
+      <span>赛博修仙 · Cyber Cultivation Agent v0.1.0（公开版 · 虚构通用示例 · 零外部依赖）</span>
+      <span>核心规则引擎：9 重境界 × 正功 / 奇遇 / 心魔下限保护</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script id="core-logic">
+    (function (root) {
+      "use strict";
+
+      const STORAGE_KEY = "cyber_cultivation_agent_v0_1_0";
+      const MAX_ABS_DELTA = 500;
+
+      const REALMS = Object.freeze([
+        { index: 1, name: "炼气", minQi: 0, minPositive: 0, minCrit: 0, conditionLabel: "踏入仙途，记录首条实战正功" },
+        { index: 2, name: "筑基", minQi: 100, minPositive: 3, minCrit: 0, conditionLabel: "灵力 ≥ 100 且完成 ≥ 3 次正功落盘" },
+        { index: 3, name: "金丹", minQi: 260, minPositive: 6, minCrit: 1, conditionLabel: "灵力 ≥ 260、正功 ≥ 6 且达成 ≥ 1 次奇遇暴击" },
+        { index: 4, name: "元婴", minQi: 480, minPositive: 10, minCrit: 2, conditionLabel: "灵力 ≥ 480、正功 ≥ 10 且奇遇 ≥ 2" },
+        { index: 5, name: "化神", minQi: 760, minPositive: 15, minCrit: 3, conditionLabel: "灵力 ≥ 760、正功 ≥ 15 且奇遇 ≥ 3" },
+        { index: 6, name: "炼虚", minQi: 1120, minPositive: 21, minCrit: 5, conditionLabel: "灵力 ≥ 1120、正功 ≥ 21 且奇遇 ≥ 5" },
+        { index: 7, name: "合体", minQi: 1560, minPositive: 28, minCrit: 7, conditionLabel: "灵力 ≥ 1560、正功 ≥ 28 且奇遇 ≥ 7" },
+        { index: 8, name: "大乘", minQi: 2100, minPositive: 36, minCrit: 10, conditionLabel: "灵力 ≥ 2100、正功 ≥ 36 且奇遇 ≥ 10" },
+        { index: 9, name: "飞升", minQi: 2800, minPositive: 45, minCrit: 14, conditionLabel: "灵力 ≥ 2800、正功 ≥ 45 且奇遇 ≥ 14" }
+      ]);
+
+      const PRESET_RULES = Object.freeze([
+        { id: "automation", type: "positive", label: "自动化脚本落盘", delta: 35, tag: "自动化" },
+        { id: "e2e_verified", type: "positive", label: "端到端验证通过", delta: 40, tag: "硬验收" },
+        { id: "skill_abstracted", type: "positive", label: "抽象出可复用 Skill", delta: 50, tag: "方法论" },
+        { id: "real_problem", type: "positive", label: "帮人解决真问题", delta: 45, tag: "真价值" },
+        { id: "refactor_clean", type: "positive", label: "零技术债重构", delta: 30, tag: "减债" },
+        { id: "sota_breakthrough", type: "crit", label: "跨工具链打通 SOTA 突破", delta: 90, tag: "奇遇暴击" },
+        { id: "multi_agent_loop", type: "crit", label: "多 Agent 闭环自动交付", delta: 105, tag: "奇遇暴击" },
+        { id: "hoarding", type: "demon", label: "空转囤资料不输出", delta: -25, tag: "心魔·囤积" },
+        { id: "blind_push", type: "demon", label: "无测试盲推代码", delta: -35, tag: "心魔·盲推" },
+        { id: "repeat_pitfall", type: "demon", label: "重复踩同一个坑", delta: -30, tag: "心魔·复踩" },
+        { id: "scope_creep", type: "demon", label: "无验收蔓延空耗", delta: -20, tag: "心魔·空转" }
+      ]);
+
+      const DEFAULT_BOUNTIES = Object.freeze([
+        {
+          id: "bounty-cli-script",
+          title: "把本周重复超过 3 次的手工步骤收束为一条自动化脚本",
+          category: "工程闭环",
+          type: "positive",
+          reward: 45,
+          criteria: "脚本落盘且带 1 条可复现运行示例",
+          completed: false
+        },
+        {
+          id: "bounty-e2e-gate",
+          title: "给核心工作流补齐端到端自动验收 + 变异回归测试",
+          category: "工程闭环",
+          type: "positive",
+          reward: 50,
+          criteria: "至少 1 条故意改坏逻辑的变异测试被自动抓出",
+          completed: false
+        },
+        {
+          id: "bounty-toolchain-crit",
+          title: "打通跨工具链闭环（如 CLI → 日志分析 → 自动生成复盘）",
+          category: "工具链突破",
+          type: "crit",
+          reward: 90,
+          criteria: "全链路无人值守跑通并产出可验证文件",
+          completed: false
+        },
+        {
+          id: "bounty-skill-card",
+          title: "把一次高质量协作经验提炼成跨 Agent 可复用 SKILL.md",
+          category: "方法论沉淀",
+          type: "positive",
+          reward: 55,
+          criteria: "包含明确触发条件、硬护栏与验收口径",
+          completed: false
+        },
+        {
+          id: "bounty-help-human",
+          title: "用自建 AI 工作流替真实用户解决 1 个具体痛点并拿到反馈",
+          category: "真实交付",
+          type: "crit",
+          reward: 85,
+          criteria: "记录问题原貌、交付物与对方真实使用结果",
+          completed: false
+        },
+        {
+          id: "bounty-kill-debt",
+          title: "清理 1 处陈年技术债或死代码并确认所有测试全绿",
+          category: "工程闭环",
+          type: "positive",
+          reward: 35,
+          criteria: "净删冗余逻辑且回归全绿",
+          completed: false
+        }
+      ]);
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function sanitizeDelta(rawDelta, type) {
+        const num = Number(rawDelta);
+        if (!Number.isFinite(num)) {
+          if (type === "demon") return -20;
+          if (type === "crit") return 75;
+          return 25;
+        }
+        const bounded = Math.max(-MAX_ABS_DELTA, Math.min(MAX_ABS_DELTA, Math.round(num)));
+        if (type === "demon") {
+          return bounded > 0 ? -bounded : bounded;
+        }
+        return bounded < 0 ? Math.abs(bounded) : bounded;
+      }
+
+      function normalizeEntry(raw, fallbackIndex) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        const type = raw.type === "crit" || raw.type === "demon" ? raw.type : "positive";
+        const title = String(raw.title || "").trim();
+        if (!title) return null;
+        const delta = sanitizeDelta(raw.delta, type);
+        const tag = String(raw.tag || (type === "demon" ? "心魔" : type === "crit" ? "奇遇暴击" : "正功")).trim().slice(0, 24);
+        const note = String(raw.note || "").trim().slice(0, 240);
+        const timestamp = typeof raw.timestamp === "string" && raw.timestamp.trim()
+          ? raw.timestamp.trim()
+          : new Date().toISOString();
+        const id = typeof raw.id === "string" && raw.id.trim()
+          ? raw.id.trim()
+          : "entry-" + String(fallbackIndex || 0) + "-" + Math.abs(delta);
+        return { id, title: title.slice(0, 120), type, delta, tag, note, timestamp };
+      }
+
+      function normalizeBounty(raw, fallbackIndex) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        const title = String(raw.title || "").trim();
+        if (!title) return null;
+        const type = raw.type === "crit" ? "crit" : "positive";
+        const reward = Math.max(5, Math.min(MAX_ABS_DELTA, Math.abs(sanitizeDelta(raw.reward, type)) || 30));
+        const allowedCats = ["工程闭环", "工具链突破", "方法论沉淀", "真实交付"];
+        const category = allowedCats.includes(raw.category) ? raw.category : "工程闭环";
+        return {
+          id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : "bounty-custom-" + String(fallbackIndex || 0),
+          title: title.slice(0, 120),
+          category,
+          type,
+          reward,
+          criteria: String(raw.criteria || "有可核验的产出物或测试结果").trim().slice(0, 160),
+          completed: Boolean(raw.completed)
+        };
+      }
+
+      function createDefaultState() {
+        return {
+          version: "0.1.0",
+          entries: [],
+          bounties: DEFAULT_BOUNTIES.map(function (b) { return Object.assign({}, b); })
+        };
+      }
+
+      function createSampleLedger() {
+        const sampleEntries = [
+          { id: "s-1", title: "编写自动巡检脚本并完成离线落盘", type: "positive", delta: 35, tag: "自动化", note: "示例：CLI 一键执行，耗时 2s", timestamp: "2026-12-10T09:30:00.000Z" },
+          { id: "s-2", title: "补齐核心模块单元测试并拦截 3 个边界缺陷", type: "positive", delta: 40, tag: "硬验收", note: "示例：单测 12/12 全绿", timestamp: "2026-12-11T14:15:00.000Z" },
+          { id: "s-3", title: "收藏 18 篇长文教程但未动手写一行验证代码", type: "demon", delta: -25, tag: "心魔·囤积", note: "示例复盘：下次超过 15 分钟输入即强制熔断", timestamp: "2026-12-12T22:10:00.000Z" },
+          { id: "s-4", title: "抽象跨 Agent 通用验收 Skill 模板", type: "positive", delta: 50, tag: "方法论", note: "示例：含防刷分护栏与周结协议", timestamp: "2026-12-14T11:00:00.000Z" },
+          { id: "s-5", title: "打通日志解析 → 自动生成周报 → 离线可视化全链路", type: "crit", delta: 95, tag: "奇遇暴击", note: "示例：零人工搬运，跨工具链 SOTA 突破", timestamp: "2026-12-16T16:40:00.000Z" },
+          { id: "s-6", title: "未跑回归测试直接推送导致样式溢出", type: "demon", delta: -35, tag: "心魔·盲推", note: "示例复盘：已补入双端无头 E2E 门禁", timestamp: "2026-12-18T19:20:00.000Z" },
+          { id: "s-7", title: "帮开源协作者排查异步竞态并提交最小复现修复", type: "positive", delta: 45, tag: "真价值", note: "示例：PR 合并且新增回归用例", timestamp: "2026-12-19T10:05:00.000Z" },
+          { id: "s-8", title: "完成双端无头浏览器 E2E 与 4 处变异测试验收", type: "positive", delta: 45, tag: "硬验收", note: "示例：0 报错 0 横向溢出", timestamp: "2026-12-21T15:50:00.000Z" }
+        ];
+        const state = createDefaultState();
+        state.entries = sampleEntries;
+        state.bounties[0].completed = true;
+        return state;
+      }
+
+      function calculateCultivation(entries) {
+        const safeEntries = Array.isArray(entries) ? entries : [];
+        let runningQi = 0;
+        let positiveCount = 0;
+        let critCount = 0;
+        let demonCount = 0;
+        let totalPositiveQi = 0;
+        let totalDemonLoss = 0;
+        const series = [];
+
+        for (let i = 0; i < safeEntries.length; i++) {
+          const item = normalizeEntry(safeEntries[i], i);
+          if (!item) continue;
+          const prevQi = runningQi;
+          runningQi = Math.max(0, runningQi + item.delta);
+          if (!Number.isFinite(runningQi)) runningQi = 0;
+
+          if (item.type === "demon") {
+            demonCount += 1;
+            totalDemonLoss += Math.abs(item.delta);
+          } else if (item.type === "crit") {
+            critCount += 1;
+            positiveCount += 1;
+            totalPositiveQi += Math.max(0, item.delta);
+          } else {
+            positiveCount += 1;
+            totalPositiveQi += Math.max(0, item.delta);
+          }
+
+          series.push({
+            index: series.length + 1,
+            id: item.id,
+            title: item.title,
+            type: item.type,
+            delta: item.delta,
+            prevQi: prevQi,
+            qi: runningQi,
+            timestamp: item.timestamp
+          });
+        }
+
+        let currentRealm = REALMS[0];
+        for (let r = 0; r < REALMS.length; r++) {
+          const realm = REALMS[r];
+          const meetsQi = runningQi >= realm.minQi;
+          const meetsPositive = positiveCount >= realm.minPositive;
+          const meetsCrit = critCount >= realm.minCrit;
+          if (meetsQi && meetsPositive && meetsCrit) {
+            currentRealm = realm;
+          } else {
+            break;
+          }
+        }
+
+        const nextRealm = currentRealm.index < REALMS.length ? REALMS[currentRealm.index] : null;
+        let progressPercent = 100;
+        let bottleneckReason = null;
+
+        if (nextRealm) {
+          const span = Math.max(1, nextRealm.minQi - currentRealm.minQi);
+          const rawPct = ((runningQi - currentRealm.minQi) / span) * 100;
+          progressPercent = Math.max(0, Math.min(100, Math.round(rawPct)));
+
+          if (runningQi >= nextRealm.minQi) {
+            const missing = [];
+            if (positiveCount < nextRealm.minPositive) {
+              missing.push("正功还差 " + (nextRealm.minPositive - positiveCount) + " 次");
+            }
+            if (critCount < nextRealm.minCrit) {
+              missing.push("奇遇还差 " + (nextRealm.minCrit - critCount) + " 次");
+            }
+            if (missing.length > 0) {
+              bottleneckReason = "灵力已满，卡在渡劫条件：" + missing.join("、");
+            }
+          }
+        }
+
+        let positiveToDemonRatio = null;
+        let ratioText = "∞";
+        if (demonCount > 0) {
+          positiveToDemonRatio = Number((positiveCount / demonCount).toFixed(2));
+          ratioText = positiveToDemonRatio.toFixed(2) + " : 1";
+        } else if (positiveCount === 0) {
+          positiveToDemonRatio = 0;
+          ratioText = "0 : 0";
+        }
+
+        return {
+          qi: runningQi,
+          positiveCount,
+          critCount,
+          demonCount,
+          totalPositiveQi,
+          totalDemonLoss,
+          positiveToDemonRatio,
+          ratioText,
+          currentRealm,
+          nextRealm,
+          progressPercent,
+          bottleneckReason,
+          series
+        };
+      }
+
+      function classifyTextSnippet(text) {
+        const clean = String(text || "").trim();
+        if (!clean) return null;
+        const lower = clean.toLowerCase();
+
+        const demonKeywords = [
+          { re: /(囤|收藏.*没|只看不练|刷视频|空转|拖延)/i, delta: -25, tag: "心魔·囤积" },
+          { re: /(盲推|没测|无测试|跳过测试|直接推)/i, delta: -35, tag: "心魔·盲推" },
+          { re: /(又踩|重复踩|同一个坑|再次犯错)/i, delta: -30, tag: "心魔·复踩" },
+          { re: /(失控|蔓延|回滚|失败未修|白忙)/i, delta: -20, tag: "心魔·空转" }
+        ];
+        for (let i = 0; i < demonKeywords.length; i++) {
+          if (demonKeywords[i].re.test(clean)) {
+            return {
+              title: clean.slice(0, 96),
+              type: "demon",
+              delta: demonKeywords[i].delta,
+              tag: demonKeywords[i].tag,
+              note: "由日志关键词自动识别为心魔扣分"
+            };
+          }
+        }
+
+        const critKeywords = /(sota|跨工具链|全链路|奇遇|暴击|多\s*agent|无人值守|breakthrough|end-to-end pipeline)/i;
+        if (critKeywords.test(lower)) {
+          return {
+            title: clean.slice(0, 96),
+            type: "crit",
+            delta: 90,
+            tag: "奇遇暴击",
+            note: "由日志关键词自动识别为奇遇暴击"
+          };
+        }
+
+        const posRules = [
+          { re: /(skill|方法论|规范|模板|playbook)/i, delta: 50, tag: "方法论" },
+          { re: /(e2e|端到端|变异测试|验收|单测|unit test|vitest|pytest|全绿|passed)/i, delta: 40, tag: "硬验收" },
+          { re: /(自动化|脚本|cli|pipeline|workflow|hook)/i, delta: 35, tag: "自动化" },
+          { re: /(解决|修复|fix|pr|交付|上线|发布|deploy)/i, delta: 40, tag: "真价值" }
+        ];
+        for (let j = 0; j < posRules.length; j++) {
+          if (posRules[j].re.test(clean)) {
+            return {
+              title: clean.slice(0, 96),
+              type: "positive",
+              delta: posRules[j].delta,
+              tag: posRules[j].tag,
+              note: "由日志关键词自动估算正功"
+            };
+          }
+        }
+
+        return {
+          title: clean.slice(0, 96),
+          type: "positive",
+          delta: 20,
+          tag: "日常修炼",
+          note: "通用任务记录默认估算"
+        };
+      }
+
+      function parseSessionLog(rawText, nowIso) {
+        const text = String(rawText || "").trim();
+        if (!text) return { entries: [], skippedLines: 0 };
+        const lines = text.split(/\r?\n/);
+        const entries = [];
+        let skippedLines = 0;
+        const ts = typeof nowIso === "string" && nowIso ? nowIso : new Date().toISOString();
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+
+          if (line.startsWith("{")) {
+            try {
+              const obj = JSON.parse(line);
+              if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+                skippedLines += 1;
+                continue;
+              }
+              const summary = String(obj.summary || obj.title || obj.message || obj.text || obj.content || "").trim();
+              if (!summary) {
+                skippedLines += 1;
+                continue;
+              }
+              const guessed = classifyTextSnippet(summary);
+              const explicitType = obj.type === "crit" || obj.type === "demon" || obj.type === "positive" ? obj.type : guessed.type;
+              const explicitDelta = obj.delta !== undefined ? sanitizeDelta(obj.delta, explicitType) : guessed.delta;
+              entries.push({
+                id: "imp-jsonl-" + i + "-" + entries.length,
+                title: guessed.title,
+                type: explicitType,
+                delta: explicitDelta,
+                tag: String(obj.tag || guessed.tag).slice(0, 24),
+                note: String(obj.note || "JSONL 导入 · " + guessed.note).slice(0, 200),
+                timestamp: typeof obj.timestamp === "string" && obj.timestamp ? obj.timestamp : ts
+              });
+            } catch (_err) {
+              skippedLines += 1;
+            }
+            continue;
+          }
+
+          if (/^#{1,6}\s+/.test(line) || /^---+$/.test(line)) {
+            continue;
+          }
+
+          const cleaned = line
+            .replace(/^[-*+]\s+\[[ xX]\]\s+/, "")
+            .replace(/^[-*+]\s+/, "")
+            .replace(/^\d+\.\s+/, "")
+            .trim();
+
+          if (cleaned.length < 3) {
+            skippedLines += 1;
+            continue;
+          }
+          const guessedMd = classifyTextSnippet(cleaned);
+          entries.push({
+            id: "imp-md-" + i + "-" + entries.length,
+            title: guessedMd.title,
+            type: guessedMd.type,
+            delta: guessedMd.delta,
+            tag: guessedMd.tag,
+            note: "Markdown 导入 · " + guessedMd.note,
+            timestamp: ts
+          });
+        }
+
+        return { entries, skippedLines };
+      }
+
+      function completeBounty(state, bountyId, nowIso) {
+        if (!state || !Array.isArray(state.bounties)) {
+          return { state: createDefaultState(), addedEntry: null, alreadyCompleted: false };
+        }
+        const target = state.bounties.find(function (b) { return b.id === bountyId; });
+        if (!target) {
+          return { state: state, addedEntry: null, alreadyCompleted: false };
+        }
+        if (target.completed) {
+          return { state: state, addedEntry: null, alreadyCompleted: true };
+        }
+
+        const ts = typeof nowIso === "string" && nowIso ? nowIso : new Date().toISOString();
+        const addedEntry = normalizeEntry({
+          id: "bounty-done-" + target.id + "-" + String((state.entries || []).length + 1),
+          title: "【悬赏结功】" + target.title,
+          type: target.type,
+          delta: target.reward,
+          tag: target.category,
+          note: "验收标准：" + target.criteria,
+          timestamp: ts
+        }, (state.entries || []).length + 1);
+
+        const nextBounties = state.bounties.map(function (b) {
+          return b.id === bountyId ? Object.assign({}, b, { completed: true }) : Object.assign({}, b);
+        });
+        const nextEntries = (state.entries || []).concat([addedEntry]);
+
+        return {
+          state: {
+            version: state.version || "0.1.0",
+            entries: nextEntries,
+            bounties: nextBounties
+          },
+          addedEntry: addedEntry,
+          alreadyCompleted: false
+        };
+      }
+
+      function renderQiTrendSvg(summary) {
+        const recent = (summary.series || []).slice(-10);
+        const width = 680;
+        const height = 220;
+        const padL = 46;
+        const padR = 24;
+        const padT = 22;
+        const padB = 34;
+        const plotW = width - padL - padR;
+        const plotH = height - padT - padB;
+
+        const maxDataQi = recent.reduce(function (m, p) { return Math.max(m, p.qi); }, 0);
+        const nextTarget = summary.nextRealm ? summary.nextRealm.minQi : summary.currentRealm.minQi;
+        const maxY = Math.max(120, maxDataQi, nextTarget) * 1.12;
+
+        function yOf(val) {
+          return Number((padT + plotH - (Math.max(0, val) / maxY) * plotH).toFixed(1));
+        }
+
+        const milestones = [];
+        if (summary.currentRealm.minQi > 0) {
+          milestones.push({ label: summary.currentRealm.name + " " + summary.currentRealm.minQi, val: summary.currentRealm.minQi, color: "#2f5d45" });
+        }
+        if (summary.nextRealm) {
+          milestones.push({ label: "下一重·" + summary.nextRealm.name + " " + summary.nextRealm.minQi, val: summary.nextRealm.minQi, color: "#9a6b24" });
+        }
+
+        let milestoneSvg = "";
+        for (let m = 0; m < milestones.length; m++) {
+          const my = yOf(milestones[m].val);
+          milestoneSvg +=
+            '<line x1="' + padL + '" y1="' + my + '" x2="' + (width - padR) + '" y2="' + my + '" stroke="' + milestones[m].color + '" stroke-dasharray="4 4" stroke-width="1" opacity="0.65" />' +
+            '<text x="' + (width - padR - 4) + '" y="' + (my - 4) + '" text-anchor="end" font-size="10" fill="' + milestones[m].color + '">' + escapeHtml(milestones[m].label) + "</text>";
+        }
+
+        if (recent.length === 0) {
+          return (
+            '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="灵力趋势空图">' +
+            '<rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" fill="#f8f6f1" stroke="#e2ddd1" rx="6" />' +
+            milestoneSvg +
+            '<text x="' + (width / 2) + '" y="' + (height / 2) + '" text-anchor="middle" font-size="13" fill="#5a635c">暂无修炼记录，先记一条正功或点击「载入示例账本」</text>' +
+            "</svg>"
+          );
+        }
+
+        const coords = recent.map(function (pt, idx) {
+          const x = recent.length === 1
+            ? padL + plotW / 2
+            : padL + (idx / (recent.length - 1)) * plotW;
+          return {
+            x: Number(x.toFixed(1)),
+            y: yOf(pt.qi),
+            pt: pt
+          };
+        });
+
+        const polylinePoints = coords.map(function (c) { return c.x + "," + c.y; }).join(" ");
+        const areaPoints =
+          coords[0].x + "," + (padT + plotH) + " " +
+          polylinePoints + " " +
+          coords[coords.length - 1].x + "," + (padT + plotH);
+
+        const dotsSvg = coords.map(function (c) {
+          const fill = c.pt.type === "demon" ? "#b4432c" : c.pt.type === "crit" ? "#9a6b24" : "#2f5d45";
+          return (
+            '<circle cx="' + c.x + '" cy="' + c.y + '" r="4.5" fill="' + fill + '" stroke="#fff" stroke-width="1.5">' +
+            "<title>" + escapeHtml("#" + c.pt.index + " " + c.pt.title + " (" + (c.pt.delta >= 0 ? "+" : "") + c.pt.delta + " → 灵力 " + c.pt.qi + ")") + "</title>" +
+            "</circle>" +
+            '<text x="' + c.x + '" y="' + (padT + plotH + 16) + '" text-anchor="middle" font-size="10" fill="#5a635c">#' + c.pt.index + "</text>" +
+            '<text x="' + c.x + '" y="' + Math.max(12, c.y - 8) + '" text-anchor="middle" font-size="10" fill="' + fill + '">' + c.pt.qi + "</text>"
+          );
+        }).join("");
+
+        return (
+          '<svg viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="近 10 次灵力趋势图">' +
+          '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (padT + plotH) + '" stroke="#cfc8b8" stroke-width="1" />' +
+          '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (width - padR) + '" y2="' + (padT + plotH) + '" stroke="#cfc8b8" stroke-width="1" />' +
+          '<text x="' + (padL - 8) + '" y="' + (padT + plotH + 3) + '" text-anchor="end" font-size="10" fill="#5a635c">0</text>' +
+          '<text x="' + (padL - 8) + '" y="' + (padT + 6) + '" text-anchor="end" font-size="10" fill="#5a635c">' + Math.round(maxY) + "</text>" +
+          milestoneSvg +
+          '<polygon points="' + areaPoints + '" fill="#2f5d45" opacity="0.1" />' +
+          '<polyline fill="none" stroke="#2f5d45" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="' + polylinePoints + '" />' +
+          dotsSvg +
+          "</svg>"
+        );
+      }
+
+      function generateMarkdownReport(state, nowIso) {
+        const summary = calculateCultivation(state && state.entries ? state.entries : []);
+        const ts = typeof nowIso === "string" && nowIso ? nowIso.slice(0, 10) : new Date().toISOString().slice(0, 10);
+        const openBounties = (state && Array.isArray(state.bounties) ? state.bounties : []).filter(function (b) { return !b.completed; });
+        const recent = (state && Array.isArray(state.entries) ? state.entries : []).slice(-8);
+
+        const lines = [
+          "# 赛博修仙 · 修炼战报 (" + ts + ")",
+          "",
+          "## 一、当前道行",
+          "- **当前境界**：第 " + summary.currentRealm.index + " 重 · " + summary.currentRealm.name,
+          "- **累计灵力**：" + summary.qi,
+          "- **正功 / 心魔比**：" + summary.ratioText + "（正功 " + summary.positiveCount + " 次 / 奇遇 " + summary.critCount + " 次 / 心魔 " + summary.demonCount + " 次）",
+          "- **升级进度**：" + (summary.nextRealm
+            ? "距「" + summary.nextRealm.name + "」" + summary.progressPercent + "%（" + (summary.bottleneckReason || summary.nextRealm.conditionLabel) + "）"
+            : "已至最高重「飞升」"),
+          "",
+          "## 二、近期功绩与心魔流水"
+        ];
+
+        if (recent.length === 0) {
+          lines.push("- 暂无记录");
+        } else {
+          for (let i = 0; i < recent.length; i++) {
+            const e = recent[i];
+            const sign = e.delta >= 0 ? "+" : "";
+            lines.push("- [" + e.tag + "] " + e.title + "（" + sign + e.delta + " 灵力）" + (e.note ? " — " + e.note : ""));
+          }
+        }
+
+        lines.push("", "## 三、下一阶段奇遇悬赏（Top 3）");
+        if (openBounties.length === 0) {
+          lines.push("- 当前悬赏池已全部结功，建议新增更高阶修炼任务。");
+        } else {
+          openBounties.slice(0, 3).forEach(function (b) {
+            lines.push("- [ ] [" + b.category + "] " + b.title + "（+" + b.reward + " 灵力｜验收：" + b.criteria + "）");
+          });
+        }
+
+        return lines.join("\n");
+      }
+
+      function loadStateFromStorage(storage) {
+        try {
+          if (!storage || typeof storage.getItem !== "function") return createDefaultState();
+          const raw = storage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            return createDefaultState();
+          }
+          const entries = Array.isArray(parsed.entries)
+            ? parsed.entries.map(function (item, idx) { return normalizeEntry(item, idx); }).filter(Boolean)
+            : [];
+          const bounties = Array.isArray(parsed.bounties) && parsed.bounties.length > 0
+            ? parsed.bounties.map(function (item, idx) { return normalizeBounty(item, idx); }).filter(Boolean)
+            : DEFAULT_BOUNTIES.map(function (b) { return Object.assign({}, b); });
+          return {
+            version: "0.1.0",
+            entries: entries,
+            bounties: bounties.length > 0 ? bounties : DEFAULT_BOUNTIES.map(function (b) { return Object.assign({}, b); })
+          };
+        } catch (_err) {
+          return createDefaultState();
+        }
+      }
+
+      function saveStateToStorage(storage, state) {
+        try {
+          if (!storage || typeof storage.setItem !== "function") return false;
+          storage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      const api = {
+        STORAGE_KEY,
+        REALMS,
+        PRESET_RULES,
+        DEFAULT_BOUNTIES,
+        escapeHtml,
+        sanitizeDelta,
+        normalizeEntry,
+        normalizeBounty,
+        createDefaultState,
+        createSampleLedger,
+        calculateCultivation,
+        classifyTextSnippet,
+        parseSessionLog,
+        completeBounty,
+        renderQiTrendSvg,
+        generateMarkdownReport,
+        loadStateFromStorage,
+        saveStateToStorage
+      };
+
+      root.CyberCultivationCore = api;
+      if (typeof module !== "undefined" && module.exports) {
+        module.exports = api;
+      }
+    })(typeof globalThis !== "undefined" ? globalThis : window);
+  </script>
+
+  <script id="ui-controller">
+    (function () {
+      "use strict";
+      const Core = window.CyberCultivationCore;
+      let state = Core.loadStateFromStorage(window.localStorage);
+      let entryFilter = "all";
+
+      const els = {
+        realmStage: document.getElementById("realm-stage-text"),
+        realmName: document.getElementById("realm-name-text"),
+        realmBar: document.getElementById("realm-progress-bar"),
+        realmFill: document.getElementById("realm-progress-fill"),
+        realmNext: document.getElementById("realm-next-hint"),
+        bottleneck: document.getElementById("bottleneck-badge"),
+        heroQi: document.getElementById("hero-qi-value"),
+        statRatio: document.getElementById("stat-ratio"),
+        statRatioSub: document.getElementById("stat-ratio-sub"),
+        statCrit: document.getElementById("stat-crit"),
+        statDemonLoss: document.getElementById("stat-demon-loss"),
+        statBountyDone: document.getElementById("stat-bounty-done"),
+        svgBox: document.getElementById("qi-svg-container"),
+        ladder: document.getElementById("realm-ladder"),
+        entryType: document.getElementById("entry-type"),
+        entryPreset: document.getElementById("entry-preset"),
+        entryTitle: document.getElementById("entry-title"),
+        entryDelta: document.getElementById("entry-delta"),
+        entryNote: document.getElementById("entry-note"),
+        manualForm: document.getElementById("manual-entry-form"),
+        logInput: document.getElementById("log-input"),
+        logPreview: document.getElementById("log-preview"),
+        ledgerList: document.getElementById("ledger-list"),
+        bountyList: document.getElementById("bounty-list"),
+        bountyCatFilter: document.getElementById("bounty-category-filter"),
+        bountyStatusFilter: document.getElementById("bounty-status-filter"),
+        customBountyForm: document.getElementById("custom-bounty-form"),
+        toast: document.getElementById("toast")
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          els.toast.classList.remove("show");
+        }, 2200);
+      }
+
+      function persistAndRender() {
+        Core.saveStateToStorage(window.localStorage, state);
+        renderAll();
+      }
+
+      function populatePresets() {
+        const type = els.entryType.value;
+        const matching = Core.PRESET_RULES.filter(function (r) { return r.type === type; });
+        els.entryPreset.innerHTML = matching.map(function (r) {
+          const sign = r.delta >= 0 ? "+" : "";
+          return '<option value="' + Core.escapeHtml(r.id) + '">' + Core.escapeHtml(r.label + " (" + sign + r.delta + ")") + "</option>";
+        }).join("");
+        if (matching.length > 0) {
+          els.entryDelta.value = String(matching[0].delta);
+        }
+      }
+
+      function renderPanelA(summary) {
+        els.realmStage.textContent = "第 " + summary.currentRealm.index + " / 9 重境界";
+        els.realmName.textContent = summary.currentRealm.name;
+        els.heroQi.textContent = String(summary.qi);
+        els.realmFill.style.width = summary.progressPercent + "%";
+        els.realmBar.setAttribute("aria-valuenow", String(summary.progressPercent));
+
+        if (!summary.nextRealm) {
+          els.realmNext.textContent = "已达最高重「飞升」，继续沉淀 SOTA 工作流与开源复利。";
+          els.bottleneck.textContent = "圆满飞升";
+          els.bottleneck.className = "badge badge-gold";
+        } else if (summary.bottleneckReason) {
+          els.realmNext.textContent = summary.bottleneckReason;
+          els.bottleneck.textContent = "渡劫瓶颈";
+          els.bottleneck.className = "badge badge-cinnabar";
+        } else {
+          const needQi = Math.max(0, summary.nextRealm.minQi - summary.qi);
+          els.realmNext.textContent = "距离「" + summary.nextRealm.name + "」还差 " + needQi + " 灵力｜条件：" + summary.nextRealm.conditionLabel;
+          els.bottleneck.textContent = summary.demonCount > summary.positiveCount ? "心魔偏重" : "道心稳固";
+          els.bottleneck.className = summary.demonCount > summary.positiveCount ? "badge badge-cinnabar" : "badge badge-green";
+        }
+
+        els.statRatio.textContent = summary.ratioText;
+        els.statRatioSub.textContent = "正功 " + summary.positiveCount + " · 心魔 " + summary.demonCount;
+        els.statCrit.textContent = String(summary.critCount);
+        els.statDemonLoss.textContent = "-" + summary.totalDemonLoss;
+
+        const doneCount = state.bounties.filter(function (b) { return b.completed; }).length;
+        els.statBountyDone.textContent = doneCount + " / " + state.bounties.length;
+
+        els.svgBox.innerHTML = Core.renderQiTrendSvg(summary);
+
+        els.ladder.innerHTML = Core.REALMS.map(function (r) {
+          const cls = r.index === summary.currentRealm.index
+            ? "ladder-step current"
+            : r.index < summary.currentRealm.index
+              ? "ladder-step reached"
+              : "ladder-step";
+          return (
+            '<div class="' + cls + '" title="' + Core.escapeHtml(r.conditionLabel) + '">' +
+            "<div>" + Core.escapeHtml(r.name) + "</div>" +
+            '<div style="font-size:0.7rem;opacity:0.85;">' + r.minQi + "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function renderLedger() {
+        const list = state.entries.filter(function (e) {
+          return entryFilter === "all" || e.type === entryFilter;
+        }).slice().reverse();
+
+        if (list.length === 0) {
+          els.ledgerList.innerHTML = '<div class="muted">当前筛选下暂无修炼记录。</div>';
+          return;
+        }
+
+        els.ledgerList.innerHTML = list.map(function (e) {
+          const deltaClass = e.type === "demon" ? "delta-neg" : e.type === "crit" ? "delta-crit" : "delta-pos";
+          const sign = e.delta >= 0 ? "+" : "";
+          const badgeCls = e.type === "demon" ? "badge badge-cinnabar" : e.type === "crit" ? "badge badge-gold" : "badge badge-green";
+          return (
+            '<div class="entry-card">' +
+            '<div style="flex:1;min-width:0;">' +
+            '<p class="entry-title">' + Core.escapeHtml(e.title) + "</p>" +
+            '<div class="entry-meta">' +
+            '<span class="' + badgeCls + '">' + Core.escapeHtml(e.tag) + "</span>" +
+            "<span>" + Core.escapeHtml((e.timestamp || "").slice(0, 10)) + "</span>" +
+            (e.note ? "<span>" + Core.escapeHtml(e.note) + "</span>" : "") +
+            "</div>" +
+            "</div>" +
+            '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">' +
+            '<span class="' + deltaClass + '">' + sign + e.delta + " 灵力</span>" +
+            '<button type="button" class="btn-sm btn-del-entry" data-id="' + Core.escapeHtml(e.id) + '">删</button>' +
+            "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function renderBounties() {
+        const cat = els.bountyCatFilter.value;
+        const st = els.bountyStatusFilter.value;
+        const filtered = state.bounties.filter(function (b) {
+          const okCat = cat === "all" || b.category === cat;
+          const okSt = st === "all" || (st === "open" ? !b.completed : b.completed);
+          return okCat && okSt;
+        });
+
+        if (filtered.length === 0) {
+          els.bountyList.innerHTML = '<div class="muted">该筛选条件下暂无悬赏任务。</div>';
+          return;
+        }
+
+        els.bountyList.innerHTML = filtered.map(function (b) {
+          const badgeCls = b.type === "crit" ? "badge badge-gold" : "badge badge-green";
+          return (
+            '<div class="bounty-card' + (b.completed ? " done" : "") + '">' +
+            "<div>" +
+            '<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+            '<span class="' + badgeCls + '">' + Core.escapeHtml(b.category + (b.type === "crit" ? " · 奇遇" : "")) + "</span>" +
+            '<span class="' + (b.type === "crit" ? "delta-crit" : "delta-pos") + '">+' + b.reward + " 灵力</span>" +
+            "</div>" +
+            '<p class="entry-title">' + Core.escapeHtml(b.title) + "</p>" +
+            '<div class="muted">验收：' + Core.escapeHtml(b.criteria) + "</div>" +
+            "</div>" +
+            '<div style="display:flex;justify-content:flex-end;">' +
+            (b.completed
+              ? '<span class="badge">已结功入账</span>'
+              : '<button type="button" class="btn-primary btn-sm btn-complete-bounty" data-id="' + Core.escapeHtml(b.id) + '">一键结功入账</button>') +
+            "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      function renderAll() {
+        const summary = Core.calculateCultivation(state.entries);
+        renderPanelA(summary);
+        renderLedger();
+        renderBounties();
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          const target = document.getElementById(btn.dataset.tab);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+
+      els.entryType.addEventListener("change", populatePresets);
+      els.entryPreset.addEventListener("change", function () {
+        const rule = Core.PRESET_RULES.find(function (r) { return r.id === els.entryPreset.value; });
+        if (rule) {
+          els.entryDelta.value = String(rule.delta);
+          if (!els.entryTitle.value.trim()) {
+            els.entryTitle.value = rule.label;
+          }
+        }
+      });
+
+      els.manualForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        const type = els.entryType.value;
+        const rule = Core.PRESET_RULES.find(function (r) { return r.id === els.entryPreset.value; });
+        const entry = Core.normalizeEntry({
+          id: "manual-" + Date.now() + "-" + state.entries.length,
+          title: els.entryTitle.value,
+          type: type,
+          delta: els.entryDelta.value,
+          tag: rule ? rule.tag : (type === "demon" ? "心魔" : type === "crit" ? "奇遇暴击" : "正功"),
+          note: els.entryNote.value,
+          timestamp: new Date().toISOString()
+        }, state.entries.length + 1);
+        if (!entry) {
+          showToast("请填写事件标题");
+          return;
+        }
+        state.entries.push(entry);
+        els.entryTitle.value = "";
+        els.entryNote.value = "";
+        persistAndRender();
+        showToast("已记入账本：" + (entry.delta >= 0 ? "+" : "") + entry.delta + " 灵力");
+      });
+
+      document.getElementById("btn-fill-sample-log").addEventListener("click", function () {
+        els.logInput.value = [
+          '{"summary":"完成跨工具链自动化脚本并通过端到端验收","tag":"奇遇暴击"}',
+          "- [x] 抽象出一套可复用的 SKILL.md 验收规范",
+          "- [ ] 又囤了一批教程链接但没动手输出"
+        ].join("\n");
+        showToast("已填入虚构示例日志");
+      });
+
+      document.getElementById("btn-parse-log").addEventListener("click", function () {
+        const res = Core.parseSessionLog(els.logInput.value);
+        if (res.entries.length === 0) {
+          els.logPreview.textContent = "未解析出有效条目（跳过 " + res.skippedLines + " 行）。";
+          return;
+        }
+        els.logPreview.innerHTML =
+          "<strong>预览 " + res.entries.length + " 条</strong>（跳过 " + res.skippedLines + " 行）：<br />" +
+          res.entries.map(function (e) {
+            const sign = e.delta >= 0 ? "+" : "";
+            return "• [" + Core.escapeHtml(e.tag) + "] " + Core.escapeHtml(e.title) + " (" + sign + e.delta + ")";
+          }).join("<br />");
+      });
+
+      document.getElementById("btn-import-log").addEventListener("click", function () {
+        const res = Core.parseSessionLog(els.logInput.value);
+        if (res.entries.length === 0) {
+          showToast("没有可导入的有效日志条目");
+          return;
+        }
+        res.entries.forEach(function (item, idx) {
+          item.id = "log-" + Date.now() + "-" + idx;
+          state.entries.push(item);
+        });
+        els.logInput.value = "";
+        els.logPreview.textContent = "已导入 " + res.entries.length + " 条记录（跳过 " + res.skippedLines + " 行）。";
+        persistAndRender();
+        showToast("成功导入 " + res.entries.length + " 条修炼记录");
+      });
+
+      document.querySelectorAll(".filter-entry-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".filter-entry-btn").forEach(function (b) { b.classList.remove("active", "btn-primary"); });
+          btn.classList.add("active", "btn-primary");
+          entryFilter = btn.dataset.filter;
+          renderLedger();
+        });
+      });
+
+      els.ledgerList.addEventListener("click", function (ev) {
+        const btn = ev.target.closest(".btn-del-entry");
+        if (!btn) return;
+        const id = btn.dataset.id;
+        state.entries = state.entries.filter(function (e) { return e.id !== id; });
+        persistAndRender();
+        showToast("已删除该条记录");
+      });
+
+      els.bountyCatFilter.addEventListener("change", renderBounties);
+      els.bountyStatusFilter.addEventListener("change", renderBounties);
+
+      els.bountyList.addEventListener("click", function (ev) {
+        const btn = ev.target.closest(".btn-complete-bounty");
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const res = Core.completeBounty(state, id, new Date().toISOString());
+        if (res.addedEntry) {
+          state = res.state;
+          persistAndRender();
+          showToast("悬赏结功！+" + res.addedEntry.delta + " 灵力");
+        }
+      });
+
+      els.customBountyForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        const titleEl = document.getElementById("bounty-title");
+        const catEl = document.getElementById("bounty-category");
+        const rewardEl = document.getElementById("bounty-reward");
+        const typeEl = document.getElementById("bounty-type");
+        const critEl = document.getElementById("bounty-criteria");
+        const b = Core.normalizeBounty({
+          id: "bounty-custom-" + Date.now(),
+          title: titleEl.value,
+          category: catEl.value,
+          reward: rewardEl.value,
+          type: typeEl.value,
+          criteria: critEl.value,
+          completed: false
+        }, state.bounties.length + 1);
+        if (!b) return;
+        state.bounties.unshift(b);
+        titleEl.value = "";
+        critEl.value = "";
+        persistAndRender();
+        showToast("已加入奇遇悬赏池");
+      });
+
+      document.getElementById("btn-load-sample").addEventListener("click", function () {
+        state = Core.createSampleLedger();
+        persistAndRender();
+        showToast("已载入虚构示例账本");
+      });
+
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        state = Core.createDefaultState();
+        persistAndRender();
+        showToast("账本已清空重置");
+      });
+
+      document.getElementById("btn-copy-md").addEventListener("click", function () {
+        const md = Core.generateMarkdownReport(state, new Date().toISOString());
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(md).then(function () {
+            showToast("Markdown 修炼战报已复制");
+          }).catch(function () {
+            showToast("战报已生成（请检查剪贴板权限）");
+          });
+        } else {
+          showToast("战报已生成");
+        }
+      });
+
+      document.getElementById("btn-download-md").addEventListener("click", function () {
+        const md = Core.generateMarkdownReport(state, new Date().toISOString());
+        const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "cyber-cultivation-report-" + new Date().toISOString().slice(0, 10) + ".md";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+        showToast("已下载 Markdown 修炼战报");
+      });
+
+      populatePresets();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
