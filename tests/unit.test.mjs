@@ -202,3 +202,96 @@ test("10. Strict zero-privacy scan across repository files", () => {
     }
   }
 });
+
+test("11. Blank delta uses type default instead of becoming zero", () => {
+  assert.equal(Core.sanitizeDelta("", "demon"), -20);
+  assert.equal(Core.sanitizeDelta("   ", "positive"), 25);
+  assert.equal(Core.sanitizeDelta(null, "crit"), 75);
+  assert.equal(Core.sanitizeDelta(0, "demon"), 0);
+});
+
+test("12. Damaged type labels keep demon penalties negative", () => {
+  const upper = Core.normalizeEntry({ title: "大写心魔", type: "DEMON", delta: -30 });
+  assert.equal(upper.type, "demon");
+  assert.equal(upper.delta, -30);
+  const zh = Core.normalizeEntry({ title: "中文心魔", type: "心魔", delta: 30 });
+  assert.equal(zh.type, "demon");
+  assert.equal(zh.delta, -30);
+  const parsed = Core.parseSessionLog('{"title":"无测试盲推","type":"DEMON","delta":-35}', "2026-12-26T00:00:00.000Z");
+  assert.equal(parsed.entries[0].type, "demon");
+  assert.equal(parsed.entries[0].delta, -35);
+  const unknown = Core.parseSessionLog('{"title":"收藏教程但没动手输出","type":"mystery"}', "2026-12-26T00:00:00.000Z");
+  assert.equal(unknown.entries[0].type, "demon");
+});
+
+test("13. String false in damaged save does not mark bounty completed", () => {
+  const loaded = Core.loadStateFromStorage({
+    getItem: () => JSON.stringify({
+      entries: [],
+      bounties: [{ id: "b1", title: "未完成悬赏", completed: "false", reward: 40 }]
+    })
+  });
+  assert.equal(loaded.bounties[0].completed, false);
+  const settled = Core.completeBounty(loaded, "b1", "2026-12-26T00:00:00.000Z");
+  assert.equal(settled.alreadyCompleted, false);
+  assert.ok(settled.addedEntry);
+});
+
+test("14. Duplicate ids are split so one delete or one settlement cannot hit two records", () => {
+  const loaded = Core.loadStateFromStorage({
+    getItem: () => JSON.stringify({
+      entries: [
+        { id: "same", title: "第一条", type: "positive", delta: 10 },
+        { id: "same", title: "第二条", type: "positive", delta: 20 }
+      ],
+      bounties: [
+        { id: "dup", title: "悬赏甲", reward: 40, completed: false },
+        { id: "dup", title: "悬赏乙", reward: 80, completed: false }
+      ]
+    })
+  });
+  assert.equal(new Set(loaded.entries.map((e) => e.id)).size, 2);
+  assert.equal(new Set(loaded.bounties.map((b) => b.id)).size, 2);
+  const firstId = loaded.bounties[0].id;
+  const settled = Core.completeBounty(loaded, firstId, "2026-12-26T00:00:00.000Z");
+  assert.equal(settled.state.bounties.filter((b) => b.completed).length, 1);
+  assert.equal(settled.state.entries.length, 3);
+  const second = Core.completeBounty(settled.state, settled.state.bounties[1].id, "2026-12-26T00:01:00.000Z");
+  assert.ok(second.addedEntry);
+  assert.equal(second.state.bounties.filter((b) => b.completed).length, 2);
+});
+
+test("15. Zero-delta rows stay in the ledger but do not satisfy realm counts", () => {
+  const res = Core.calculateCultivation([
+    { title: "零1", type: "positive", delta: 0 },
+    { title: "零2", type: "positive", delta: 0 },
+    { title: "零3", type: "positive", delta: 0 },
+    { title: "高分", type: "positive", delta: 100 }
+  ]);
+  assert.equal(res.qi, 100);
+  assert.equal(res.positiveCount, 1);
+  assert.equal(res.currentRealm.name, "炼气");
+  assert.equal(res.series.length, 4);
+});
+
+test("16. completeBounty survives non-array entries and repeated settlement", () => {
+  const broken = {
+    bounties: [{ id: "bounty-cli-script", title: "脚本", type: "positive", reward: 45, category: "工具链突破", criteria: "落盘", completed: false }],
+    entries: "broken"
+  };
+  const first = Core.completeBounty(broken, "bounty-cli-script", "2026-12-26T00:00:00.000Z");
+  assert.ok(Array.isArray(first.state.entries));
+  assert.equal(first.state.entries.length, 1);
+  const second = Core.completeBounty(first.state, "bounty-cli-script", "2026-12-26T00:02:00.000Z");
+  assert.equal(second.alreadyCompleted, true);
+  assert.equal(second.state.entries.length, 1);
+});
+
+test("17. Storage getter failure falls back to default state", () => {
+  const loaded = Core.loadStateFromStorage({
+    getItem() { throw new Error("denied"); }
+  });
+  assert.equal(loaded.entries.length, 0);
+  assert.ok(loaded.bounties.length >= 1);
+  assert.equal(Core.saveStateToStorage(null, loaded), false);
+});

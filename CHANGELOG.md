@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-26
+
+### Fixed
+- 损坏存档里的 `completed: "false"` 不再被当成已结功。
+- 重复 id 的账本记录和悬赏在读取时拆开，删除一条或结功一条不会连带另一条。
+- 大小写或中文类型标签不再把心魔扣分翻成正功。
+- 空白灵力变动改用该类型的默认值，不再记成 0。
+- 零变动记录保留在流水中，但不计入渡劫所需的正功、奇遇或心魔次数。
+- 悬赏结算在 entries 不是数组时仍能入账，并且重复 id 只结算当前这一条。
+- 浏览器禁止访问 localStorage 时页面仍可打开；保存失败会提示。
+- 其他标签页改写存档后，当前页会重新读取。
+- 清空重置前先确认。
+
+### Added
+- 键盘焦点描边、模块按钮的当前项标记与左右方向键切换、删除按钮的可读名称。
+- 覆盖上述边界的离线回归测试，以及 1440×900 / 390×844 无头浏览器检查。
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

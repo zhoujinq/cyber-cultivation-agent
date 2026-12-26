@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.0</title>
+  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.1</title>
   <style>
     :root {
       --bg: #f5f3ef;
@@ -120,6 +120,14 @@
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
       font-family: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid var(--green);
+      outline-offset: 2px;
     }
 
     button:hover { background: var(--surface-alt); border-color: #c8c0b0; }
@@ -455,7 +463,7 @@
     <header class="hero">
       <div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-          <span class="badge badge-green">v0.1.0 公开版</span>
+          <span class="badge badge-green">v0.1.1 公开版</span>
           <span class="badge">离线零依赖 · 本地持久化</span>
         </div>
         <h1 class="hero-title">赛博修仙 · AI Agent 成长看板</h1>
@@ -470,7 +478,7 @@
     </header>
 
     <nav class="tabs" aria-label="功能模块切换">
-      <button class="tab-btn active" data-tab="panel-a" type="button">模块 A · 道行与灵力曲线</button>
+      <button class="tab-btn active" data-tab="panel-a" type="button" aria-current="true">模块 A · 道行与灵力曲线</button>
       <button class="tab-btn" data-tab="panel-b" type="button">模块 B · 记功台与日志导入</button>
       <button class="tab-btn" data-tab="panel-c" type="button">模块 C · 奇遇悬赏池</button>
     </nav>
@@ -662,7 +670,7 @@
     </section>
 
     <footer>
-      <span>赛博修仙 · Cyber Cultivation Agent v0.1.0（公开版 · 虚构通用示例 · 零外部依赖）</span>
+      <span>赛博修仙 · Cyber Cultivation Agent v0.1.1（公开版 · 虚构通用示例 · 零外部依赖）</span>
       <span>核心规则引擎：9 重境界 × 正功 / 奇遇 / 心魔下限保护</span>
     </footer>
   </div>
@@ -759,6 +767,39 @@
         }
       ]);
 
+      function normalizeType(rawType) {
+        const t = String(rawType == null ? "" : rawType).trim().toLowerCase();
+        if (t === "crit" || t === "奇遇" || t === "奇遇暴击") return "crit";
+        if (t === "demon" || t === "心魔") return "demon";
+        return "positive";
+      }
+
+      function isBlankDelta(rawDelta) {
+        return rawDelta == null || (typeof rawDelta === "string" && rawDelta.trim() === "");
+      }
+
+      function isCompletedFlag(value) {
+        return value === true || value === 1 || value === "true";
+      }
+
+      function uniquifyIds(items, prefix) {
+        const seen = Object.create(null);
+        return items.map(function (item, idx) {
+          let id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : prefix + "-" + idx;
+          if (seen[id]) {
+            let n = idx;
+            let candidate = id + "-dup-" + n;
+            while (seen[candidate]) {
+              n += 1;
+              candidate = id + "-dup-" + n;
+            }
+            id = candidate;
+          }
+          seen[id] = true;
+          return id === item.id ? item : Object.assign({}, item, { id: id });
+        });
+      }
+
       function escapeHtml(value) {
         return String(value == null ? "" : value)
           .replace(/&/g, "&amp;")
@@ -769,7 +810,7 @@
       }
 
       function sanitizeDelta(rawDelta, type) {
-        const num = Number(rawDelta);
+        const num = isBlankDelta(rawDelta) ? NaN : Number(rawDelta);
         if (!Number.isFinite(num)) {
           if (type === "demon") return -20;
           if (type === "crit") return 75;
@@ -784,7 +825,7 @@
 
       function normalizeEntry(raw, fallbackIndex) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-        const type = raw.type === "crit" || raw.type === "demon" ? raw.type : "positive";
+        const type = normalizeType(raw.type);
         const title = String(raw.title || "").trim();
         if (!title) return null;
         const delta = sanitizeDelta(raw.delta, type);
@@ -803,7 +844,7 @@
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
         const title = String(raw.title || "").trim();
         if (!title) return null;
-        const type = raw.type === "crit" ? "crit" : "positive";
+        const type = normalizeType(raw.type) === "crit" ? "crit" : "positive";
         const reward = Math.max(5, Math.min(MAX_ABS_DELTA, Math.abs(sanitizeDelta(raw.reward, type)) || 30));
         const allowedCats = ["工程闭环", "工具链突破", "方法论沉淀", "真实交付"];
         const category = allowedCats.includes(raw.category) ? raw.category : "工程闭环";
@@ -814,7 +855,7 @@
           type,
           reward,
           criteria: String(raw.criteria || "有可核验的产出物或测试结果").trim().slice(0, 160),
-          completed: Boolean(raw.completed)
+          completed: isCompletedFlag(raw.completed)
         };
       }
 
@@ -860,7 +901,9 @@
           runningQi = Math.max(0, runningQi + item.delta);
           if (!Number.isFinite(runningQi)) runningQi = 0;
 
-          if (item.type === "demon") {
+          if (item.delta === 0) {
+            // 零变动只留在流水里，不计入渡劫次数，避免用 0 分刷正功/奇遇门槛。
+          } else if (item.type === "demon") {
             demonCount += 1;
             totalDemonLoss += Math.abs(item.delta);
           } else if (item.type === "crit") {
@@ -1033,7 +1076,9 @@
                 continue;
               }
               const guessed = classifyTextSnippet(summary);
-              const explicitType = obj.type === "crit" || obj.type === "demon" || obj.type === "positive" ? obj.type : guessed.type;
+              const rawType = obj.type == null ? "" : String(obj.type).trim().toLowerCase();
+              const knownTypes = ["crit", "demon", "positive", "奇遇", "奇遇暴击", "心魔", "正功"];
+              const explicitType = knownTypes.indexOf(rawType) >= 0 ? normalizeType(obj.type) : guessed.type;
               const explicitDelta = obj.delta !== undefined ? sanitizeDelta(obj.delta, explicitType) : guessed.delta;
               entries.push({
                 id: "imp-jsonl-" + i + "-" + entries.length,
@@ -1080,32 +1125,35 @@
       }
 
       function completeBounty(state, bountyId, nowIso) {
-        if (!state || !Array.isArray(state.bounties)) {
+        if (!state || typeof state !== "object" || !Array.isArray(state.bounties)) {
           return { state: createDefaultState(), addedEntry: null, alreadyCompleted: false };
         }
-        const target = state.bounties.find(function (b) { return b.id === bountyId; });
+        const bounties = uniquifyIds(state.bounties.filter(function (b) { return b && typeof b === "object"; }), "bounty");
+        const entries = Array.isArray(state.entries) ? state.entries : [];
+        const targetIndex = bounties.findIndex(function (b) { return b.id === bountyId; });
+        const target = targetIndex >= 0 ? bounties[targetIndex] : null;
         if (!target) {
           return { state: state, addedEntry: null, alreadyCompleted: false };
         }
-        if (target.completed) {
+        if (isCompletedFlag(target.completed)) {
           return { state: state, addedEntry: null, alreadyCompleted: true };
         }
 
         const ts = typeof nowIso === "string" && nowIso ? nowIso : new Date().toISOString();
         const addedEntry = normalizeEntry({
-          id: "bounty-done-" + target.id + "-" + String((state.entries || []).length + 1),
+          id: "bounty-done-" + target.id + "-" + String(entries.length + 1),
           title: "【悬赏结功】" + target.title,
           type: target.type,
           delta: target.reward,
           tag: target.category,
           note: "验收标准：" + target.criteria,
           timestamp: ts
-        }, (state.entries || []).length + 1);
+        }, entries.length + 1);
 
-        const nextBounties = state.bounties.map(function (b) {
-          return b.id === bountyId ? Object.assign({}, b, { completed: true }) : Object.assign({}, b);
+        const nextBounties = bounties.map(function (b, idx) {
+          return idx === targetIndex ? Object.assign({}, b, { completed: true }) : Object.assign({}, b);
         });
-        const nextEntries = (state.entries || []).concat([addedEntry]);
+        const nextEntries = entries.concat([addedEntry]);
 
         return {
           state: {
@@ -1257,10 +1305,10 @@
             return createDefaultState();
           }
           const entries = Array.isArray(parsed.entries)
-            ? parsed.entries.map(function (item, idx) { return normalizeEntry(item, idx); }).filter(Boolean)
+            ? uniquifyIds(parsed.entries.map(function (item, idx) { return normalizeEntry(item, idx); }).filter(Boolean), "entry")
             : [];
           const bounties = Array.isArray(parsed.bounties) && parsed.bounties.length > 0
-            ? parsed.bounties.map(function (item, idx) { return normalizeBounty(item, idx); }).filter(Boolean)
+            ? uniquifyIds(parsed.bounties.map(function (item, idx) { return normalizeBounty(item, idx); }).filter(Boolean), "bounty")
             : DEFAULT_BOUNTIES.map(function (b) { return Object.assign({}, b); });
           return {
             version: "0.1.0",
@@ -1289,8 +1337,10 @@
         DEFAULT_BOUNTIES,
         escapeHtml,
         sanitizeDelta,
+        normalizeType,
         normalizeEntry,
         normalizeBounty,
+        uniquifyIds,
         createDefaultState,
         createSampleLedger,
         calculateCultivation,
@@ -1314,7 +1364,10 @@
     (function () {
       "use strict";
       const Core = window.CyberCultivationCore;
-      let state = Core.loadStateFromStorage(window.localStorage);
+      function browserStorage() {
+        try { return window.localStorage; } catch (_err) { return null; }
+      }
+      let state = Core.loadStateFromStorage(browserStorage());
       let entryFilter = "all";
 
       const els = {
@@ -1359,8 +1412,9 @@
       }
 
       function persistAndRender() {
-        Core.saveStateToStorage(window.localStorage, state);
+        const saved = Core.saveStateToStorage(browserStorage(), state);
         renderAll();
+        if (!saved) showToast("本地保存失败，刷新后可能丢失本次改动");
       }
 
       function populatePresets() {
@@ -1448,7 +1502,7 @@
             "</div>" +
             '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">' +
             '<span class="' + deltaClass + '">' + sign + e.delta + " 灵力</span>" +
-            '<button type="button" class="btn-sm btn-del-entry" data-id="' + Core.escapeHtml(e.id) + '">删</button>' +
+            '<button type="button" class="btn-sm btn-del-entry" data-id="' + Core.escapeHtml(e.id) + '" aria-label="删除这条记录">删</button>' +
             "</div>" +
             "</div>"
           );
@@ -1500,8 +1554,12 @@
 
       document.querySelectorAll(".tab-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+          document.querySelectorAll(".tab-btn").forEach(function (b) {
+            b.classList.remove("active");
+            b.removeAttribute("aria-current");
+          });
           btn.classList.add("active");
+          btn.setAttribute("aria-current", "true");
           const target = document.getElementById(btn.dataset.tab);
           if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
         });
@@ -1645,6 +1703,7 @@
       });
 
       document.getElementById("btn-reset").addEventListener("click", function () {
+        if (!window.confirm("确定清空当前账本和悬赏进度？此操作不能撤销。")) return;
         state = Core.createDefaultState();
         persistAndRender();
         showToast("账本已清空重置");
@@ -1675,6 +1734,23 @@
         a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 500);
         showToast("已下载 Markdown 修炼战报");
+      });
+
+      window.addEventListener("storage", function (ev) {
+        if (ev.key !== Core.STORAGE_KEY && ev.key !== null) return;
+        state = Core.loadStateFromStorage(browserStorage());
+        renderAll();
+      });
+
+      document.querySelector(".tabs").addEventListener("keydown", function (ev) {
+        if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+        const tabs = Array.prototype.slice.call(document.querySelectorAll(".tab-btn"));
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx < 0) return;
+        ev.preventDefault();
+        const next = ev.key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+        tabs[next].focus();
+        tabs[next].click();
       });
 
       populatePresets();

@@ -182,6 +182,54 @@ async function runViewportSuite(cdp, baseUrl, label, width, height, mobile) {
   assert.equal(consoleErrors.length, 0, `${label}: console errors: ${consoleErrors.join("; ")}`);
   assert.equal(pageErrors.length, 0, `${label}: page errors: ${pageErrors.join("; ")}`);
   assert.equal(failedRequests.length, 0, `${label}: failed requests: ${failedRequests.join("; ")}`);
+  // 8. Keyboard: module jump buttons expose current state and move with arrow keys
+  await cdp.eval(`document.querySelector('.tab-btn[data-tab="panel-a"]').focus()`);
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  const keyboard = await cdp.eval(`({
+    activeTab: document.activeElement && document.activeElement.getAttribute("data-tab"),
+    current: document.querySelector('.tab-btn[data-tab="panel-b"]').getAttribute("aria-current"),
+    deleteLabel: (document.querySelector(".btn-del-entry") || {}).getAttribute ? document.querySelector(".btn-del-entry").getAttribute("aria-label") : null
+  })`);
+  assert.equal(keyboard.activeTab, "panel-b", `${label}: ArrowRight should move focus to module B`);
+  assert.equal(keyboard.current, "true", `${label}: active module button should expose aria-current`);
+  assert.equal(keyboard.deleteLabel, "删除这条记录", `${label}: delete button needs an accessible name`);
+
+  // 9. Corrupted localStorage must recover without throwing
+  await cdp.eval(`localStorage.setItem("cyber_cultivation_agent_v0_1_0", "{broken"); location.reload();`);
+  await new Promise((r) => setTimeout(r, 400));
+  const recovered = await cdp.eval(`({
+    realm: document.getElementById("realm-name-text").textContent,
+    qi: Number(document.getElementById("hero-qi-value").textContent)
+  })`);
+  assert.equal(recovered.realm, "炼气", `${label}: corrupted storage should fall back to 炼气`);
+  assert.equal(recovered.qi, 0, `${label}: corrupted storage should fall back to 0 Qi`);
+
+  // 10. Stored XSS payload must render as text
+  await cdp.eval(`localStorage.setItem("cyber_cultivation_agent_v0_1_0", JSON.stringify({
+    entries: [{ id: "x1", title: "<img src=x onerror=window.__xssStored=1>", type: "positive", delta: 20, tag: "<svg onload=window.__xssStored=1>", note: "<script>window.__xssStored=1</script>" }],
+    bounties: [{ id: "bx", title: "<img src=x onerror=window.__xssStored=1>", category: "工具链突破", type: "positive", reward: 30, criteria: "<script>window.__xssStored=1</script>", completed: "false" }]
+  })); location.reload();`);
+  await new Promise((r) => setTimeout(r, 400));
+  const storedXss = await cdp.eval(`({
+    xss: window.__xssStored,
+    title: document.querySelector("#ledger-list .entry-title") && document.querySelector("#ledger-list .entry-title").textContent,
+    bountyButtons: document.querySelectorAll(".btn-complete-bounty").length
+  })`);
+  assert.equal(storedXss.xss, undefined, `${label}: stored XSS executed`);
+  assert.ok(storedXss.title && storedXss.title.includes("<img"), `${label}: stored title should remain text`);
+  assert.ok(storedXss.bountyButtons >= 1, `${label}: completed string false should stay claimable`);
+
+  const shotDir = process.env.QA_DIR;
+  if (shotDir) {
+    fs.mkdirSync(shotDir, { recursive: true });
+    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    fs.writeFileSync(path.join(shotDir, `${label}-${width}x${height}.png`), Buffer.from(shot.data, "base64"));
+  }
+
+  assert.equal(consoleErrors.length, 0, `${label}: console errors: ${consoleErrors.join("; ")}`);
+  assert.equal(pageErrors.length, 0, `${label}: page errors: ${pageErrors.join("; ")}`);
+  assert.equal(failedRequests.length, 0, `${label}: failed requests: ${failedRequests.join("; ")}`);
   assert.equal(externalRequests.length, 0, `${label}: external requests: ${externalRequests.join("; ")}`);
   console.log(`PASS [${label} ${width}x${height}]: Qi=${qiAfterReload}, 0 console/page/network/external errors, 0 overflow`);
 }
@@ -206,7 +254,7 @@ async function main() {
     await cdp.send("Runtime.enable");
     await cdp.send("Network.enable");
 
-    await runViewportSuite(cdp, url, "Desktop", 1280, 900, false);
+    await runViewportSuite(cdp, url, "Desktop", 1440, 900, false);
     await runViewportSuite(cdp, url, "Mobile", 390, 844, true);
     cdp.close();
   } finally {

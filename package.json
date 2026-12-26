@@ -1,6 +1,6 @@
 {
   "name": "cyber-cultivation-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "赛博修仙 · AI Agent 成长游戏规则引擎与离线看板公开版",
   "private": false,
   "type": "module",
