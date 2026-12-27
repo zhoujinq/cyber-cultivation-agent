@@ -295,3 +295,69 @@ test("17. Storage getter failure falls back to default state", () => {
   assert.ok(loaded.bounties.length >= 1);
   assert.equal(Core.saveStateToStorage(null, loaded), false);
 });
+
+test("18. JSONL explicit type without delta keeps the sign of that type", () => {
+  const parsed = Core.parseSessionLog([
+    '{"title":"写了自动化脚本","type":"demon"}',
+    '{"title":"囤了一批教程没动手","type":"positive"}',
+    '{"title":"打通跨工具链 SOTA","type":"demon","delta":90}'
+  ].join("\n"), "2026-12-22T00:00:00.000Z");
+  assert.equal(parsed.entries.length, 3);
+  assert.equal(parsed.entries[0].type, "demon");
+  assert.ok(parsed.entries[0].delta < 0, "demon import must store a negative delta");
+  assert.equal(parsed.entries[1].type, "positive");
+  assert.ok(parsed.entries[1].delta > 0, "positive import must store a positive delta");
+  assert.ok(parsed.entries[2].delta < 0);
+  const summary = Core.calculateCultivation(parsed.entries);
+  assert.equal(summary.demonCount, 2);
+  assert.equal(summary.positiveCount, 1);
+});
+
+test("19. Whole JSON array or pretty-printed JSON imports as records, not Markdown fragments", () => {
+  const arr = Core.parseSessionLog('[{"title":"自动化脚本落盘"},{"title":"无测试盲推代码"}]', "2026-12-22T00:00:00.000Z");
+  assert.equal(arr.entries.length, 2);
+  assert.equal(arr.entries[0].type, "positive");
+  assert.equal(arr.entries[1].type, "demon");
+
+  const prettyArr = Core.parseSessionLog('[\n  {"title":"自动化脚本落盘"},\n  {"title":"无测试盲推代码"}\n]', "2026-12-22T00:00:00.000Z");
+  assert.equal(prettyArr.entries.length, 2);
+
+  const prettyObj = Core.parseSessionLog('{\n  "title": "自动化脚本落盘",\n  "type": "demon"\n}', "2026-12-22T00:00:00.000Z");
+  assert.equal(prettyObj.entries.length, 1);
+  assert.equal(prettyObj.entries[0].title, "自动化脚本落盘");
+  assert.equal(prettyObj.entries[0].type, "demon");
+  assert.ok(prettyObj.entries[0].delta < 0);
+
+  // 普通 JSONL 仍按行解析
+  const jsonl = Core.parseSessionLog('{"title":"自动化脚本落盘"}\n{"title":"无测试盲推代码"}', "2026-12-22T00:00:00.000Z");
+  assert.equal(jsonl.entries.length, 2);
+});
+
+test("20. Markdown code fences and horizontal rules are not scored as entries", () => {
+  const parsed = Core.parseSessionLog(["\u0060\u0060\u0060markdown", "- 自动化脚本落盘", "\u0060\u0060\u0060", "***", "___", "- 无测试盲推代码"].join("\n"), "2026-12-22T00:00:00.000Z");
+  assert.equal(parsed.entries.map((e) => e.title).join("|"), "自动化脚本落盘|无测试盲推代码");
+});
+
+test("21. Report and ledger dates follow the local calendar, invalid timestamps are dropped", () => {
+  const prevTz = process.env.TZ;
+  process.env.TZ = "Asia/Shanghai";
+  try {
+    const md = Core.generateMarkdownReport(Core.createDefaultState(), "2026-12-26T17:30:00.000Z");
+    assert.ok(md.includes("# 赛博修仙 · 修炼战报 (2026-12-27)"), md.split("\n")[0]);
+    const sameDay = Core.generateMarkdownReport(Core.createDefaultState(), "2026-12-22T12:00:00.000Z");
+    assert.ok(sameDay.includes("(2026-12-22)"));
+    const dateOnly = Core.generateMarkdownReport(Core.createDefaultState(), "2026-12-22");
+    assert.ok(dateOnly.includes("(2026-12-22)"));
+    assert.equal(Core.formatLocalDate("2026-12-26T17:30:00.000Z"), "2026-12-27");
+    assert.equal(Core.formatLocalDate("2026-12-10"), "2026-12-10");
+  } finally {
+    if (prevTz === undefined) delete process.env.TZ; else process.env.TZ = prevTz;
+  }
+  assert.equal(Core.formatLocalDate("garbage"), "");
+  const bad = Core.normalizeEntry({ title: "坏时间", timestamp: "garbage" });
+  assert.notEqual(bad.timestamp, "garbage");
+  assert.ok(Number.isFinite(Date.parse(bad.timestamp)));
+  const imported = Core.parseSessionLog('{"title":"自动化","timestamp":"yesterday"}', "2026-12-22T00:00:00.000Z");
+  assert.equal(imported.entries[0].timestamp, "2026-12-22T00:00:00.000Z");
+  assert.ok(html.includes("Core.formatLocalDate(e.timestamp)"), "ledger should show local date");
+});

@@ -823,6 +823,23 @@
         return bounded < 0 ? Math.abs(bounded) : bounded;
       }
 
+      // 只接受能解析成有效日期的时间戳，坏值交给调用方回退。
+      function isValidTimestamp(value) {
+        return typeof value === "string" && value.trim() !== "" && Number.isFinite(Date.parse(value.trim()));
+      }
+
+      function pad2(n) {
+        return (n < 10 ? "0" : "") + n;
+      }
+
+      // 按本地日历输出 YYYY-MM-DD；纯日期字符串原样返回，避免被当作 UTC 零点再换算。
+      function formatLocalDate(value) {
+        if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return value.trim();
+        const d = value instanceof Date ? value : (typeof value === "string" && value.trim() ? new Date(value.trim()) : new Date());
+        if (!Number.isFinite(d.getTime())) return "";
+        return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+      }
+
       function normalizeEntry(raw, fallbackIndex) {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
         const type = normalizeType(raw.type);
@@ -831,7 +848,7 @@
         const delta = sanitizeDelta(raw.delta, type);
         const tag = String(raw.tag || (type === "demon" ? "心魔" : type === "crit" ? "奇遇暴击" : "正功")).trim().slice(0, 24);
         const note = String(raw.note || "").trim().slice(0, 240);
-        const timestamp = typeof raw.timestamp === "string" && raw.timestamp.trim()
+        const timestamp = isValidTimestamp(raw.timestamp)
           ? raw.timestamp.trim()
           : new Date().toISOString();
         const id = typeof raw.id === "string" && raw.id.trim()
@@ -1051,14 +1068,60 @@
         };
       }
 
+      function entryFromJsonObject(obj, lineIndex, seq, ts) {
+        const summary = String(obj.summary || obj.title || obj.message || obj.text || obj.content || "").trim();
+        if (!summary) return null;
+        const guessed = classifyTextSnippet(summary);
+        const rawType = obj.type == null ? "" : String(obj.type).trim().toLowerCase();
+        const knownTypes = ["crit", "demon", "positive", "奇遇", "奇遇暴击", "心魔", "正功"];
+        const explicitType = knownTypes.indexOf(rawType) >= 0 ? normalizeType(obj.type) : guessed.type;
+        // 显式给了 delta（含空白，空白仍按类型默认值）就按它算；没给才沿用关键词估算值。
+        const delta = obj.delta !== undefined
+          ? sanitizeDelta(obj.delta, explicitType)
+          : sanitizeDelta(guessed.delta, explicitType);
+        return {
+          id: "imp-jsonl-" + lineIndex + "-" + seq,
+          title: guessed.title,
+          type: explicitType,
+          delta: delta,
+          tag: String(obj.tag || guessed.tag).slice(0, 24),
+          note: String(obj.note || "JSONL 导入 · " + guessed.note).slice(0, 200),
+          timestamp: isValidTimestamp(obj.timestamp) ? obj.timestamp.trim() : ts
+        };
+      }
+
       function parseSessionLog(rawText, nowIso) {
         const text = String(rawText || "").trim();
         if (!text) return { entries: [], skippedLines: 0 };
-        const lines = text.split(/\r?\n/);
         const entries = [];
         let skippedLines = 0;
         const ts = typeof nowIso === "string" && nowIso ? nowIso : new Date().toISOString();
 
+        // 整段是一个 JSON 数组或（多行美化的）JSON 对象时，按记录整体解析，不当成 Markdown 碎片。
+        if (text.startsWith("[") || (text.startsWith("{") && /\r?\n/.test(text))) {
+          let doc;
+          let parsedWhole = false;
+          try {
+            doc = JSON.parse(text);
+            parsedWhole = true;
+          } catch (_err) {
+            parsedWhole = false;
+          }
+          if (parsedWhole && (Array.isArray(doc) || (doc && typeof doc === "object"))) {
+            const records = Array.isArray(doc) ? doc : [doc];
+            for (let k = 0; k < records.length; k++) {
+              const rec = records[k];
+              const entry = rec && typeof rec === "object" && !Array.isArray(rec)
+                ? entryFromJsonObject(rec, k, entries.length, ts)
+                : null;
+              if (entry) entries.push(entry);
+              else skippedLines += 1;
+            }
+            return { entries, skippedLines };
+          }
+        }
+
+        const lines = text.split(/\r?\n/);
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i].trim();
           if (!line) continue;
@@ -1070,32 +1133,17 @@
                 skippedLines += 1;
                 continue;
               }
-              const summary = String(obj.summary || obj.title || obj.message || obj.text || obj.content || "").trim();
-              if (!summary) {
-                skippedLines += 1;
-                continue;
-              }
-              const guessed = classifyTextSnippet(summary);
-              const rawType = obj.type == null ? "" : String(obj.type).trim().toLowerCase();
-              const knownTypes = ["crit", "demon", "positive", "奇遇", "奇遇暴击", "心魔", "正功"];
-              const explicitType = knownTypes.indexOf(rawType) >= 0 ? normalizeType(obj.type) : guessed.type;
-              const explicitDelta = obj.delta !== undefined ? sanitizeDelta(obj.delta, explicitType) : guessed.delta;
-              entries.push({
-                id: "imp-jsonl-" + i + "-" + entries.length,
-                title: guessed.title,
-                type: explicitType,
-                delta: explicitDelta,
-                tag: String(obj.tag || guessed.tag).slice(0, 24),
-                note: String(obj.note || "JSONL 导入 · " + guessed.note).slice(0, 200),
-                timestamp: typeof obj.timestamp === "string" && obj.timestamp ? obj.timestamp : ts
-              });
+              const entry = entryFromJsonObject(obj, i, entries.length, ts);
+              if (entry) entries.push(entry);
+              else skippedLines += 1;
             } catch (_err) {
               skippedLines += 1;
             }
             continue;
           }
 
-          if (/^#{1,6}\s+/.test(line) || /^---+$/.test(line)) {
+          // 跳过标题、分隔线与代码围栏，这些不是修炼记录。
+          if (/^#{1,6}\s+/.test(line) || /^([-*_])\1{2,}$/.test(line) || /^(`{3,}|~{3,})/.test(line)) {
             continue;
           }
 
@@ -1255,7 +1303,7 @@
 
       function generateMarkdownReport(state, nowIso) {
         const summary = calculateCultivation(state && state.entries ? state.entries : []);
-        const ts = typeof nowIso === "string" && nowIso ? nowIso.slice(0, 10) : new Date().toISOString().slice(0, 10);
+        const ts = formatLocalDate(typeof nowIso === "string" && nowIso ? nowIso : new Date());
         const openBounties = (state && Array.isArray(state.bounties) ? state.bounties : []).filter(function (b) { return !b.completed; });
         const recent = (state && Array.isArray(state.entries) ? state.entries : []).slice(-8);
 
@@ -1336,6 +1384,7 @@
         PRESET_RULES,
         DEFAULT_BOUNTIES,
         escapeHtml,
+        formatLocalDate,
         sanitizeDelta,
         normalizeType,
         normalizeEntry,
@@ -1496,7 +1545,7 @@
             '<p class="entry-title">' + Core.escapeHtml(e.title) + "</p>" +
             '<div class="entry-meta">' +
             '<span class="' + badgeCls + '">' + Core.escapeHtml(e.tag) + "</span>" +
-            "<span>" + Core.escapeHtml((e.timestamp || "").slice(0, 10)) + "</span>" +
+            "<span>" + Core.escapeHtml(Core.formatLocalDate(e.timestamp)) + "</span>" +
             (e.note ? "<span>" + Core.escapeHtml(e.note) + "</span>" : "") +
             "</div>" +
             "</div>" +
@@ -1728,7 +1777,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "cyber-cultivation-report-" + new Date().toISOString().slice(0, 10) + ".md";
+        a.download = "cyber-cultivation-report-" + Core.formatLocalDate(new Date()) + ".md";
         document.body.appendChild(a);
         a.click();
         a.remove();

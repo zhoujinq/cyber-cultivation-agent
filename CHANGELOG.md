@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 浏览器禁止访问 localStorage 时页面仍可打开；保存失败会提示。
 - 其他标签页改写存档后，当前页会重新读取。
 - 清空重置前先确认。
+- JSONL 只写类型不写 delta 时，灵力符号跟随类型，心魔不再存成正数。
+- 整段 JSON 数组或美化的多行 JSON 按记录导入，不再被拆成 Markdown 碎片。
+- Markdown 代码围栏与分隔线不再被记成 +20 的日常修炼。
+- 战报标题、流水日期和下载文件名按本地日期显示；无法解析的时间戳回退为导入时间。
 
 ### Added
 - 键盘焦点描边、模块按钮的当前项标记与左右方向键切换、删除按钮的可读名称。
