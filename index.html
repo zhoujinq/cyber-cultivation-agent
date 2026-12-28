@@ -1090,12 +1090,69 @@
         };
       }
 
+      // 代码围栏里如果是一整段 JSON（数组或美化对象），先压成逐行 JSON，避免被按行拆成键值碎片。
+      // 围栏里不是完整 JSON 时原样保留，Markdown 列表仍按原来的方式导入。
+      function fenceMarker(line) {
+        const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+        if (!m) return null;
+        if (m[1].charAt(0) === "`" && m[2].indexOf("`") >= 0) return null;
+        return { char: m[1].charAt(0), len: m[1].length, info: m[2] };
+      }
+
+      function closesFence(line, open) {
+        const m = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+        return !!m && m[1].charAt(0) === open.char && m[1].length >= open.len;
+      }
+
+      function expandJsonFences(text) {
+        if (text.indexOf("```") < 0 && text.indexOf("~~~") < 0) return text;
+        const lines = text.split(/\r?\n/);
+        const out = [];
+        let i = 0;
+        while (i < lines.length) {
+          const open = fenceMarker(lines[i]);
+          if (!open) {
+            out.push(lines[i]);
+            i += 1;
+            continue;
+          }
+          let j = i + 1;
+          while (j < lines.length && !closesFence(lines[j], open)) j += 1;
+          const closed = j < lines.length;
+          const body = lines.slice(i + 1, closed ? j : lines.length).join("\n").trim();
+          let doc = null;
+          let parsed = false;
+          if (body.startsWith("[") || body.startsWith("{")) {
+            try {
+              doc = JSON.parse(body);
+              parsed = true;
+            } catch (_err) {
+              parsed = false;
+            }
+          }
+          if (parsed && doc && typeof doc === "object") {
+            const records = Array.isArray(doc) ? doc : [doc];
+            for (let k = 0; k < records.length; k++) {
+              const rec = records[k];
+              if (rec && typeof rec === "object" && !Array.isArray(rec)) out.push(JSON.stringify(rec));
+            }
+          } else {
+            out.push(lines[i]);
+            for (let k = i + 1; k < (closed ? j : lines.length); k++) out.push(lines[k]);
+            if (closed) out.push(lines[j]);
+          }
+          i = closed ? j + 1 : lines.length;
+        }
+        return out.join("\n");
+      }
+
       function parseSessionLog(rawText, nowIso) {
-        const text = String(rawText || "").trim();
+        let text = String(rawText || "").trim();
         if (!text) return { entries: [], skippedLines: 0 };
         const entries = [];
         let skippedLines = 0;
         const ts = typeof nowIso === "string" && nowIso ? nowIso : new Date().toISOString();
+        text = expandJsonFences(text);
 
         // 整段是一个 JSON 数组或（多行美化的）JSON 对象时，按记录整体解析，不当成 Markdown 碎片。
         if (text.startsWith("[") || (text.startsWith("{") && /\r?\n/.test(text))) {
@@ -1301,6 +1358,11 @@
         );
       }
 
+      // 战报按行组织，字段里的换行会拆出新的列表项或标题，导出前压成空格。
+      function oneLine(value) {
+        return String(value == null ? "" : value).replace(/\r\n|\r|\n|\u2028|\u2029/g, " ").trim();
+      }
+
       function generateMarkdownReport(state, nowIso) {
         const summary = calculateCultivation(state && state.entries ? state.entries : []);
         const ts = formatLocalDate(typeof nowIso === "string" && nowIso ? nowIso : new Date());
@@ -1327,7 +1389,7 @@
           for (let i = 0; i < recent.length; i++) {
             const e = recent[i];
             const sign = e.delta >= 0 ? "+" : "";
-            lines.push("- [" + e.tag + "] " + e.title + "（" + sign + e.delta + " 灵力）" + (e.note ? " — " + e.note : ""));
+            lines.push("- [" + oneLine(e.tag) + "] " + oneLine(e.title) + "（" + sign + e.delta + " 灵力）" + (oneLine(e.note) ? " — " + oneLine(e.note) : ""));
           }
         }
 
@@ -1336,7 +1398,7 @@
           lines.push("- 当前悬赏池已全部结功，建议新增更高阶修炼任务。");
         } else {
           openBounties.slice(0, 3).forEach(function (b) {
-            lines.push("- [ ] [" + b.category + "] " + b.title + "（+" + b.reward + " 灵力｜验收：" + b.criteria + "）");
+            lines.push("- [ ] [" + oneLine(b.category) + "] " + oneLine(b.title) + "（+" + b.reward + " 灵力｜验收：" + oneLine(b.criteria) + "）");
           });
         }
 
@@ -1701,8 +1763,17 @@
         const btn = ev.target.closest(".btn-del-entry");
         if (!btn) return;
         const id = btn.dataset.id;
+        const buttons = Array.prototype.slice.call(els.ledgerList.querySelectorAll(".btn-del-entry"));
+        const idx = buttons.indexOf(btn);
         state.entries = state.entries.filter(function (e) { return e.id !== id; });
         persistAndRender();
+        const remaining = els.ledgerList.querySelectorAll(".btn-del-entry");
+        const nextDel = remaining[Math.min(Math.max(idx, 0), remaining.length - 1)];
+        if (nextDel) nextDel.focus();
+        else {
+          const filterBtn = document.querySelector(".filter-entry-btn.active") || document.querySelector(".filter-entry-btn");
+          if (filterBtn) filterBtn.focus();
+        }
         showToast("已删除该条记录");
       });
 
@@ -1713,10 +1784,16 @@
         const btn = ev.target.closest(".btn-complete-bounty");
         if (!btn) return;
         const id = btn.dataset.id;
+        const buttons = Array.prototype.slice.call(els.bountyList.querySelectorAll(".btn-complete-bounty"));
+        const idx = buttons.indexOf(btn);
         const res = Core.completeBounty(state, id, new Date().toISOString());
         if (res.addedEntry) {
           state = res.state;
           persistAndRender();
+          const remaining = els.bountyList.querySelectorAll(".btn-complete-bounty");
+          const nextBtn = remaining[Math.min(Math.max(idx, 0), remaining.length - 1)];
+          if (nextBtn) nextBtn.focus();
+          else if (els.bountyStatusFilter) els.bountyStatusFilter.focus();
           showToast("悬赏结功！+" + res.addedEntry.delta + " 灵力");
         }
       });
@@ -1745,7 +1822,15 @@
         showToast("已加入奇遇悬赏池");
       });
 
+      function hasLedgerProgress() {
+        if (state.entries.length > 0) return true;
+        if (state.bounties.some(function (b) { return b.completed; })) return true;
+        if (state.bounties.length !== Core.DEFAULT_BOUNTIES.length) return true;
+        return state.bounties.some(function (b, i) { return b.id !== Core.DEFAULT_BOUNTIES[i].id; });
+      }
+
       document.getElementById("btn-load-sample").addEventListener("click", function () {
+        if (hasLedgerProgress() && !window.confirm("载入示例账本会覆盖当前账本和悬赏进度，确定继续？")) return;
         state = Core.createSampleLedger();
         persistAndRender();
         showToast("已载入虚构示例账本");
