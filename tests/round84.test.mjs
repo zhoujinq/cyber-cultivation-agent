@@ -124,3 +124,27 @@ test("43. HTML comments hide JSON arrays and unfinished comments do not consume 
 test("44. An unfinished array does not cross a closing fence", () => {
   assert.deepEqual(parse([F, "[", JSON.stringify(A) + ",", "unfinished code", F, "完成新功能交付"]), [["完成新功能交付", "positive", 40]]);
 });
+
+test("45. Valid arrays nested inside an invalid fenced array are still imported", () => {
+  assert.deepEqual(parse(wrap(["[", compact, "x", ...pretty, "]", LIST])), [a, b, a, b, list]);
+});
+
+test("46. Pathological nested and unclosed arrays are parsed within the time limit", () => {
+  const n = 8000;
+  const opens = Array(n).fill("[");
+  const closes = Array(n).fill("]");
+  const cases = [
+    { body: [...opens, "x", ...closes, JSON.stringify([A])], expected: [a] },
+    { body: [...opens, JSON.stringify([A])], expected: [a] },
+    { body: Array(n).fill("[x]"), expected: [] },
+    { body: [...opens, "]".repeat(n) + " x"], expected: [] },
+    { body: [...opens, '{"title": }', ...closes], expected: [] }
+  ];
+  for (const { body, expected } of cases) {
+    const start = performance.now();
+    const result = parse(wrap(body));
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 500, "解析耗时 " + elapsed.toFixed(1) + "ms，应小于 500ms");
+    assert.deepEqual(result, expected);
+  }
+});
