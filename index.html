@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.1</title>
+  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.2</title>
   <style>
     :root {
       --bg: #f5f3ef;
@@ -463,7 +463,7 @@
     <header class="hero">
       <div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-          <span class="badge badge-green">v0.1.1 公开版</span>
+          <span class="badge badge-green">v0.1.2 公开版</span>
           <span class="badge">离线零依赖 · 本地持久化</span>
         </div>
         <h1 class="hero-title">赛博修仙 · AI Agent 成长看板</h1>
@@ -670,7 +670,7 @@
     </section>
 
     <footer>
-      <span>赛博修仙 · Cyber Cultivation Agent v0.1.1（公开版 · 虚构通用示例 · 零外部依赖）</span>
+      <span>赛博修仙 · Cyber Cultivation Agent v0.1.2（公开版 · 虚构通用示例 · 零外部依赖）</span>
       <span>核心规则引擎：9 重境界 × 正功 / 奇遇 / 心魔下限保护</span>
     </footer>
   </div>
@@ -1146,6 +1146,39 @@
         return out.join("\n");
       }
 
+      function isFormattingOnly(line) {
+        // 标题下划线、水平分隔线（含 - - - / * * * 写法）
+        if (/^(?:[-*_=]\s*){2,}$/.test(line)) return true;
+        // Markdown 表格分隔行：| --- | :---: | 或 --- | ---
+        if (line.indexOf("|") >= 0 && line.indexOf("-") >= 0 && /^(?:\|?\s*:?-+:?\s*)(?:\|\s*:?-+:?\s*)*\|?$/.test(line)) return true;
+        return false;
+      }
+
+      function stripHtmlComments(line, state) {
+        let out = "";
+        let pos = 0;
+        let found = state.inComment;
+        while (pos < line.length) {
+          if (state.inComment) {
+            const end = line.indexOf("-->", pos);
+            if (end < 0) return { text: out.trim(), found: true, only: !out.trim() };
+            state.inComment = false;
+            pos = end + 3;
+          } else {
+            const start = line.indexOf("<!--", pos);
+            if (start < 0) {
+              out += line.slice(pos);
+              break;
+            }
+            found = true;
+            out += line.slice(pos, start);
+            state.inComment = true;
+            pos = start + 4;
+          }
+        }
+        return { text: found ? out.trim() : line, found: found, only: found && !out.trim() };
+      }
+
       function parseSessionLog(rawText, nowIso) {
         let text = String(rawText || "").trim();
         if (!text) return { entries: [], skippedLines: 0 };
@@ -1179,11 +1212,27 @@
         }
 
         const lines = text.split(/\r?\n/);
+        let openFence = null;
+        const commentState = { inComment: false };
         for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
+          let line = lines[i].trim();
           if (!line) continue;
 
-          if (line.startsWith("{")) {
+          if (!commentState.inComment) {
+            if (openFence && closesFence(line, openFence)) {
+              openFence = null;
+              continue;
+            }
+            if (!openFence) {
+              const marker = fenceMarker(lines[i].replace(/^\s+/, ""));
+              if (marker) {
+                openFence = marker;
+                continue;
+              }
+            }
+          }
+
+          if (!commentState.inComment && line.startsWith("{")) {
             try {
               const obj = JSON.parse(line);
               if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
@@ -1201,6 +1250,22 @@
 
           // 跳过标题、分隔线与代码围栏，这些不是修炼记录。
           if (/^#{1,6}\s+/.test(line) || /^([-*_])\1{2,}$/.test(line) || /^(`{3,}|~{3,})/.test(line)) {
+            continue;
+          }
+
+          const stripped = stripHtmlComments(line, commentState);
+          if (stripped.only) {
+            skippedLines += 1;
+            continue;
+          }
+          line = stripped.text;
+          if (isFormattingOnly(line)) {
+            skippedLines += 1;
+            continue;
+          }
+          // 代码围栏内只导入有效 JSON 和带列表标记的日志。
+          if (openFence && !/^(?:[-*+]|\d+\.)\s+\S/.test(line)) {
+            skippedLines += 1;
             continue;
           }
 

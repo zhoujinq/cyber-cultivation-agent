@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-29
+
+### Fixed
+- 代码围栏内的普通代码不再计分；保留围栏内带列表标记的日志和有效 JSON 日志。
+- 表格分隔行、下划线及单行或多行 HTML 注释不计分。
+- 围栏内美化 JSON 按记录导入。
+- Markdown 战报中的多行标题、备注和悬赏内容合并为单行。
+- 用示例账本覆盖现有进度前增加确认。
+- 删除记录或结功后保留键盘焦点。
+- 统一页面、README 与 SKILL.md 的版本标识。
+
 ## [0.1.1] - 2026-12-26
 
 ### Fixed
