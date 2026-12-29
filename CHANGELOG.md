@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-29
+
+### Fixed
+- 代码围栏内外的单行或多行 JSON 数组与其他日志混合时，按记录逐条导入，并保留同一区域的其他日志。
+- 统一页面、README 与 SKILL.md 的版本标识。
+
 ## [0.1.2] - 2026-12-29
 
 ### Fixed

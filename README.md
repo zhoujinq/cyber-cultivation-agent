@@ -1,9 +1,9 @@
-# 赛博修仙 · Cyber Cultivation Agent (v0.1.2)
+# 赛博修仙 · Cyber Cultivation Agent (v0.1.3)
 
 > 用「境界 / 灵力 / 奇遇 / 心魔扣分」给“人与 AI Agent 协作能力是否真实变强”造一把可量化的游戏化量尺，并用奇遇悬赏池维持「永远有值得去做的事」的正反馈循环。
 
 - **在线离线看板（GitHub Pages）**：https://zhoujinq.github.io/cyber-cultivation-agent/
-- **版本**：`v0.1.2`
+- **版本**：`v0.1.3`
 - **架构原则**：零外部 CDN 依赖、核心纯函数结算引擎（`<script id="core-logic">`）与 UI 严格解耦、`localStorage` 本地持久化与损坏兜底、100% 虚构通用示例零隐私。
 
 ## 核心模块
