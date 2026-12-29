@@ -1218,11 +1218,12 @@
           let line = lines[i].trim();
           if (!line) continue;
 
+          if (openFence && closesFence(line, openFence)) {
+            openFence = null;
+            commentState.inComment = false;
+            continue;
+          }
           if (!commentState.inComment) {
-            if (openFence && closesFence(line, openFence)) {
-              openFence = null;
-              continue;
-            }
             if (!openFence) {
               const marker = fenceMarker(lines[i].replace(/^\s+/, ""));
               if (marker) {
@@ -1275,6 +1276,10 @@
             .replace(/^\d+\.\s+/, "")
             .trim();
 
+          if (/^[-*+]\s+\[[ xX]\]$/.test(line)) {
+            skippedLines += 1;
+            continue;
+          }
           if (cleaned.length < 3) {
             skippedLines += 1;
             continue;

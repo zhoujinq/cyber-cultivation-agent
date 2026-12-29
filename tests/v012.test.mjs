@@ -95,3 +95,8 @@ test("33. Published version matches changelog", () => {
     assert.ok(fs.readFileSync(path.join(ROOT, name), "utf8").includes(pkg.version), name);
   }
 });
+
+test("34. Closing a fence ends an unfinished HTML comment inside it; empty tasks score zero", () => {
+  const res = parse(["~~~html", "<!-- unfinished", "~~~", "围栏外的正常日志", "- [x]", "~~~", "- [ ]", "~~~"]);
+  assert.deepEqual(titles(res), ["围栏外的正常日志"]);
+});
