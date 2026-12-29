@@ -1273,7 +1273,7 @@
               }
             } else if (ch === " " || ch === "\t" || ch === "\r") {
               continue;
-            } else if (!/[\s,.:\-0-9a-zA-Z]/.test(ch)) {
+            } else if (!/[\s,.:\-+0-9a-zA-Z]/.test(ch)) {
               // 包括代码围栏边界在内，非 JSON 内容会终止此前未闭合的数组。
               stack = [];
               primitiveStart = -1;

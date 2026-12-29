@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.3] - 2026-12-29
 
 ### Fixed
+- 修复混合日志中含正指数（如 1e+2、3.5e+1）的 JSON 数组未导入的问题。
 - 代码围栏内外的单行或多行 JSON 数组与其他日志混合时，按记录逐条导入，并保留同一区域的其他日志。
 - 修复嵌套的无效 JSON 数组导致导入耗时平方级增长的问题。
 - 统一页面、README 与 SKILL.md 的版本标识。
