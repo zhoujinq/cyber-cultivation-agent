@@ -1179,6 +1179,39 @@
         return { text: found ? out.trim() : line, found: found, only: found && !out.trim() };
       }
 
+      // 一次扫描记录以行首开始、以行尾结束的数组位置，避免重复扫描未闭合内容。
+      function indexJsonArrays(lines) {
+        const ends = new Map();
+        let stack = [];
+        for (let i = 0; i < lines.length; i++) {
+          const text = lines[i].trim();
+          let inString = false;
+          for (let j = 0; j < text.length; j++) {
+            const ch = text.charAt(j);
+            if (inString) {
+              if (ch === "\\") j += 1;
+              else if (ch === '"') inString = false;
+            } else if (ch === '"') {
+              inString = true;
+            } else if (ch === "[" || ch === "{") {
+              stack.push({ close: ch === "[" ? "]" : "}", start: j === 0 && ch === "[" ? i : -1 });
+            } else if (ch === "]" || ch === "}") {
+              const opening = stack.pop();
+              if (!opening || opening.close !== ch) {
+                stack = [];
+              } else if (opening.start >= 0 && !text.slice(j + 1).trim()) {
+                ends.set(opening.start, i);
+              }
+            } else if (!/[\s,:.\-0-9a-zA-Z]/.test(ch)) {
+              // 包括代码围栏边界在内，非 JSON 内容会终止此前未闭合的数组。
+              stack = [];
+            }
+          }
+          if (inString) stack = [];
+        }
+        return ends;
+      }
+
       function parseSessionLog(rawText, nowIso) {
         let text = String(rawText || "").trim();
         if (!text) return { entries: [], skippedLines: 0 };
@@ -1214,6 +1247,7 @@
         const lines = text.split(/\r?\n/);
         let openFence = null;
         const commentState = { inComment: false };
+        let jsonArrayEnds = null;
         for (let i = 0; i < lines.length; i++) {
           let line = lines[i].trim();
           if (!line) continue;
@@ -1230,6 +1264,32 @@
                 openFence = marker;
                 continue;
               }
+            }
+          }
+
+          if (!commentState.inComment && line.startsWith("[")) {
+            if (!jsonArrayEnds) jsonArrayEnds = indexJsonArrays(lines);
+            let records = null;
+            let end = i;
+            if (jsonArrayEnds.has(i)) {
+              end = jsonArrayEnds.get(i);
+              try {
+                records = JSON.parse(lines.slice(i, end + 1).join("\n"));
+              } catch (_err) {
+                records = null;
+              }
+            }
+            if (Array.isArray(records)) {
+              for (let k = 0; k < records.length; k++) {
+                const rec = records[k];
+                const entry = rec && typeof rec === "object" && !Array.isArray(rec)
+                  ? entryFromJsonObject(rec, i, entries.length, ts)
+                  : null;
+                if (entry) entries.push(entry);
+                else skippedLines += 1;
+              }
+              i = end;
+              continue;
             }
           }
 
