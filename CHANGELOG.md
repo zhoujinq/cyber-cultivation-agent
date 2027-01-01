@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2027-01-01
+
+### Fixed
+- 多行美化的 JSON 对象与其他日志混合时，围栏内外都按一条记录导入，不再拆成键值碎片，也不会在围栏内被静默漏掉。
+
 ## [0.1.3] - 2026-12-29
 
 ### Fixed
