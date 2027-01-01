@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.4</title>
+  <title>赛博修仙 · AI Agent 成长规则引擎与离线看板 v0.1.5</title>
   <style>
     :root {
       --bg: #f5f3ef;
@@ -463,7 +463,7 @@
     <header class="hero">
       <div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-          <span class="badge badge-green">v0.1.4 公开版</span>
+          <span class="badge badge-green">v0.1.5 公开版</span>
           <span class="badge">离线零依赖 · 本地持久化</span>
         </div>
         <h1 class="hero-title">赛博修仙 · AI Agent 成长看板</h1>
@@ -670,7 +670,7 @@
     </section>
 
     <footer>
-      <span>赛博修仙 · Cyber Cultivation Agent v0.1.4（公开版 · 虚构通用示例 · 零外部依赖）</span>
+      <span>赛博修仙 · Cyber Cultivation Agent v0.1.5（公开版 · 虚构通用示例 · 零外部依赖）</span>
       <span>核心规则引擎：9 重境界 × 正功 / 奇遇 / 心魔下限保护</span>
     </footer>
   </div>
@@ -1180,7 +1180,7 @@
       }
 
       // 一次扫描记录以行首开始、以行尾结束的数组位置；自底向上检查语法，避免重复解析嵌套的无效区间。
-      function indexJsonArrays(lines) {
+      function indexJsonArrays(lines, boundaries) {
         const ends = new Map();
         let stack = [];
         const nonJsonSpace = /[^ \t\r\n]/;
@@ -1207,6 +1207,7 @@
         }
 
         for (let i = 0; i < lines.length; i++) {
+          if (boundaries && boundaries[i]) stack = [];
           const raw = lines[i];
           const text = raw.trim();
           let leadInvalid = false;
@@ -1294,6 +1295,50 @@
         return ends;
       }
 
+      // 只规范行首、行尾的 NBSP 排版空白，保留字符串和 JSON 记号之间的原字符。
+      function normalizeNbspEdges(raw) {
+        if (raw.indexOf("\u00a0") < 0) return raw;
+        const lead = raw.length - raw.trimStart().length;
+        const tail = Math.max(lead, raw.trimEnd().length);
+        return raw.slice(0, lead).replace(/\u00a0/g, " ") +
+          raw.slice(lead, tail) +
+          raw.slice(tail).replace(/\u00a0/g, " ");
+      }
+
+      const LIST_MARKER = /^(?:[-*+]|\d+\.)(?:\s|$)/;
+      const LIST_OBJECT = /^(?:[-*+]|\d+\.)\s+\{/;
+      const QUOTE_OBJECT = /^(?:>\s*)+\{/;
+
+      function indexContainerObjects(lines, kind) {
+        const normalized = new Array(lines.length);
+        const boundaries = new Uint8Array(lines.length);
+        let quoteDepth = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const raw = normalizeNbspEdges(lines[i]);
+          normalized[i] = raw;
+          if (kind === "list") {
+            if (LIST_MARKER.test(raw.trim())) {
+              boundaries[i] = 1;
+              const m = /^[ \t]*(?:[-*+]|\d+\.)[ \t]+(\{[\s\S]*)$/.exec(raw);
+              normalized[i] = m ? m[1] : "!";
+            }
+          } else if (kind === "quote") {
+            const m = /^[ \t]*((?:>[ \t]*)+)([\s\S]*)$/.exec(raw);
+            if (!m) {
+              normalized[i] = "!";
+              quoteDepth = 0;
+              continue;
+            }
+            let depth = 0;
+            for (let k = 0; k < m[1].length; k++) if (m[1].charAt(k) === ">") depth += 1;
+            if (depth !== quoteDepth) boundaries[i] = 1;
+            quoteDepth = depth;
+            normalized[i] = m[2];
+          }
+        }
+        return { lines: normalized, ends: indexJsonArrays(normalized, boundaries) };
+      }
+
       function parseSessionLog(rawText, nowIso) {
         let text = String(rawText || "").trim();
         if (!text) return { entries: [], skippedLines: 0 };
@@ -1330,6 +1375,22 @@
         let openFence = null;
         const commentState = { inComment: false };
         let jsonArrayEnds = null;
+        const textHasNbsp = text.indexOf("\u00a0") >= 0;
+        const containerIndexes = {};
+        function findContainerObject(start, kind) {
+          if (!containerIndexes[kind]) containerIndexes[kind] = indexContainerObjects(lines, kind);
+          const index = containerIndexes[kind];
+          if (!index.ends.has(start)) return null;
+          const end = index.ends.get(start);
+          if (end <= start) return null;
+          try {
+            const obj = JSON.parse(index.lines.slice(start, end + 1).join("\n"));
+            if (obj && typeof obj === "object" && !Array.isArray(obj)) return { obj: obj, end: end };
+          } catch (_err) {
+            return null;
+          }
+          return null;
+        }
         for (let i = 0; i < lines.length; i++) {
           let line = lines[i].trim();
           if (!line) continue;
@@ -1397,6 +1458,13 @@
                 }
               }
             }
+            if (!obj && textHasNbsp) {
+              const found = findContainerObject(i, "plain");
+              if (found) {
+                obj = found.obj;
+                objectEnd = found.end;
+              }
+            }
             try {
               if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
                 skippedLines += 1;
@@ -1410,6 +1478,24 @@
             }
             i = objectEnd;
             continue;
+          }
+
+          if (!commentState.inComment) {
+            const kind = LIST_OBJECT.test(line) ? "list" : (line.charAt(0) === ">" && QUOTE_OBJECT.test(line) ? "quote" : null);
+            if (kind) {
+              const found = findContainerObject(i, kind);
+              if (found) {
+                try {
+                  const entry = entryFromJsonObject(found.obj, i, entries.length, ts);
+                  if (entry) entries.push(entry);
+                  else skippedLines += 1;
+                } catch (_err) {
+                  skippedLines += 1;
+                }
+                i = found.end;
+                continue;
+              }
+            }
           }
 
           // 跳过标题、分隔线与代码围栏，这些不是修炼记录。

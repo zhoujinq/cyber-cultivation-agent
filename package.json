@@ -1,11 +1,11 @@
 {
   "name": "cyber-cultivation-agent",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "赛博修仙 · AI Agent 成长游戏规则引擎与离线看板公开版",
   "private": false,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/unit.test.mjs tests/round49.test.mjs tests/v012.test.mjs tests/round84.test.mjs tests/round149.test.mjs",
+    "test": "node --test tests/unit.test.mjs tests/round49.test.mjs tests/v012.test.mjs tests/round84.test.mjs tests/round149.test.mjs tests/round150.test.mjs",
     "test:e2e": "node tests/e2e.mjs && node --test tests/round49-e2e.mjs"
   },
   "keywords": [

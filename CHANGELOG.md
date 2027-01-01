@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2027-01-01
+
+### Fixed
+- Markdown 列表项、引用块以及以不换行空格（U+00A0）缩进的多行美化 JSON 对象按一条记录导入，不再拆成键值碎片或错误计分。
+
 ## [0.1.4] - 2027-01-01
 
 ### Fixed

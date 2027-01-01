@@ -1,7 +1,7 @@
 ---
 name: cyber-cultivation-agent
 description: 用「境界 / 灵力 / 奇遇 / 心魔扣分」给 AI Agent 协作能力建立量化成长量尺；在每次任务结束时按防刷分护栏自动结算灵力，并按周输出可导入离线看板的修炼战报。
-version: 0.1.4
+version: 0.1.5
 ---
 
 # Cyber Cultivation Agent（赛博修仙成长协议）
