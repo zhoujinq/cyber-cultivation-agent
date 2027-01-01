@@ -90,7 +90,7 @@ test("32. A different fence marker inside a fence does not end it", () => {
 
 test("33. Published version matches changelog", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.equal(pkg.version, "0.1.5");
+  assert.equal(pkg.version, "0.1.6");
   for (const name of ["README.md", "SKILL.md", "CHANGELOG.md", "index.html"]) {
     assert.ok(fs.readFileSync(path.join(ROOT, name), "utf8").includes(pkg.version), name);
   }

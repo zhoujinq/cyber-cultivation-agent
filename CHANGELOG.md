@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2027-01-02
+
+### Fixed
+- 日志导入时，英文关键词按完整单词匹配。prefix、process、client、clipboard、surpassed 等只是包含 pr、fix、cli、passed 的普通单词，不再被估成真价值、自动化或硬验收，按日常修炼 +20 记录。PR、PRs、fix、fixed、bugfix、hotfix、deploy、deployed、deployment、cli、skill、skills、hook、hooks、passed 等独立关键词及常见词形仍按原分值估算。
+
 ## [0.1.5] - 2027-01-01
 
 ### Fixed
